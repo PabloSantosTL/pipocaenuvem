@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pipoca & Nuvem — Gestão de Doceria</title>
+
+  <!-- Google Fonts: Fredoka (títulos alegres) + Inter (interface limpa) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Fredoka', 'sans-serif'],
+          },
+          colors: {
+            rosa: { DEFAULT: '#FF5C8D', light: '#FFE4EC', dark: '#E04374' },
+            caramelo: { DEFAULT: '#FFB703', light: '#FFF4D4', dark: '#E09F00' },
+            uva: { DEFAULT: '#6C5CE7', light: '#EDEBFD', dark: '#5445C9' },
+            menta: { DEFAULT: '#00B894', light: '#E0F7F2', dark: '#00997A' },
+            creme: '#FFF9F5',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- FontAwesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- jsPDF + AutoTable para exportação de PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    body {
+      background-color: #FFF9F5;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-display { font-family: 'Fredoka', sans-serif; }
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #E5D5CE; border-radius: 9999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Animação suave para toasts e modais */
+    @keyframes slideIn {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-in { animation: slideIn 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden">
+
+  <!-- ==================== CONTAINER DE TOASTS ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- ==================== MODAL GLOBAL ==================== -->
+  <div id="global-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div id="global-modal-box" class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-slide-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-orange-100 bg-creme">
+        <h3 id="modal-title" class="font-display text-lg font-semibold text-slate-800">Título</h3>
+        <button onclick="closeModal()" class="w-9 h-9 rounded-full hover:bg-orange-100 flex items-center justify-center text-slate-500 transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto flex-1"></div>
+      <div id="modal-footer" class="px-6 py-4 border-t border-orange-100 bg-slate-50/70 flex justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TELA DE LOGIN / CADASTRO ==================== -->
+  <section id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-rosa-light via-creme to-caramelo-light">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-orange-100 p-7 sm:p-8">
+      <!-- Logo -->
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-rosa to-caramelo text-white text-3xl shadow-lg mb-3">
+          <i class="fa-solid fa-cloud-meatball"></i>
+        </div>
+        <h1 class="font-display text-3xl font-bold text-slate-800">Pipoca & Nuvem</h1>
+        <p class="text-sm text-slate-500 mt-1">Gestão completa para sua doceria & eventos</p>
+      </div>
+
+      <!-- Abas Entrar / Criar Conta -->
+      <div class="grid grid-cols-2 gap-2 bg-creme p-1.5 rounded-2xl mb-5">
+        <button id="tab-login-btn" onclick="switchAuthTab('login')" class="py-2.5 rounded-xl text-sm font-semibold bg-white text-rosa shadow-xs transition">Entrar</button>
+        <button id="tab-register-btn" onclick="switchAuthTab('register')" class="py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:text-slate-700 transition">Criar Conta</button>
+      </div>
+
+      <!-- Formulário Auth -->
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="register-name-group" class="hidden">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nome completo</label>
+          <input type="text" id="auth-name" placeholder="Ex: Maria Clara" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-rosa focus:ring-2 focus:ring-rosa/20 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">E-mail</label>
+          <input type="email" id="auth-email" required placeholder="seu@email.com" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-rosa focus:ring-2 focus:ring-rosa/20 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Senha</label>
+          <input type="password" id="auth-password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-rosa focus:ring-2 focus:ring-rosa/20 outline-none text-sm" />
+        </div>
+        <div id="register-role-group" class="hidden">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Perfil de Acesso</label>
+          <select id="auth-role" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-rosa focus:ring-2 focus:ring-rosa/20 outline-none text-sm bg-white">
+            <option value="owner">Dono (Acesso Total)</option>
+            <option value="employee">Funcionário (PDV, Caixa e Estoque)</option>
+          </select>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rosa to-rosa-dark text-white font-semibold shadow-md hover:shadow-lg active:scale-[0.99] transition">
+          Entrar no Sistema
+        </button>
+      </form>
+
+      <!-- Divisor -->
+      <div class="relative my-6">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+        <div class="relative flex justify-center text-xs"><span class="bg-white px-3 text-slate-400 font-medium">Acesso Rápido de Demonstração</span></div>
+      </div>
+
+      <!-- Botões Demo -->
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="quickDemoLogin('owner')" class="flex flex-col items-center justify-center p-3 rounded-2xl border-2 border-uva/20 bg-uva-light/50 hover:bg-uva-light text-uva font-semibold text-xs transition active:scale-95">
+          <i class="fa-solid fa-crown text-lg mb-1"></i>
+          Entrar como Dono
+        </button>
+        <button onclick="quickDemoLogin('employee')" class="flex flex-col items-center justify-center p-3 rounded-2xl border-2 border-menta/20 bg-menta-light/50 hover:bg-menta-light text-menta-dark font-semibold text-xs transition active:scale-95">
+          <i class="fa-solid fa-user-tag text-lg mb-1"></i>
+          Entrar como Func.
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== APLICAÇÃO PRINCIPAL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col md:flex-row">
+
+    <!-- SIDEBAR DESKTOP -->
+    <aside id="desktop-sidebar" class="hidden md:flex flex-col w-64 bg-white border-r border-orange-100 shadow-xs shrink-0 sticky top-0 h-screen z-30 transition-all">
+      <div class="p-5 flex items-center gap-3 border-b border-orange-100">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rosa to-caramelo text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+          <i class="fa-solid fa-cloud-meatball"></i>
+        </div>
+        <div class="overflow-hidden">
+          <h2 class="font-display text-xl font-bold text-slate-800 leading-tight truncate">Pipoca & Nuvem</h2>
+          <span id="sidebar-role-badge" class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-uva-light text-uva">Dono</span>
+        </div>
+      </div>
+
+      <nav id="desktop-nav" class="flex-1 p-3 space-y-1 overflow-y-auto"></nav>
+
+      <div class="p-4 border-t border-orange-100 bg-creme/60">
+        <div class="flex items-center justify-between mb-3">
+          <div class="overflow-hidden">
+            <p id="sidebar-user-name" class="text-xs font-bold text-slate-700 truncate">Usuário</p>
+            <p id="sidebar-user-email" class="text-[11px] text-slate-400 truncate">email@doceria.com</p>
+          </div>
+          <button onclick="handleLogout()" title="Sair" class="w-9 h-9 rounded-xl bg-white border border-orange-100 text-slate-500 hover:text-rosa hover:border-rosa flex items-center justify-center transition">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+        <button onclick="toggleRoleDemo()" class="w-full py-2 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-repeat text-uva"></i> Alternar Perfil (Demo)
+        </button>
+      </div>
+    </aside>
+
+    <!-- ÁREA DE CONTEÚDO -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+      <!-- TOPBAR MOBILE / HEADER -->
+      <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-orange-100 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="md:hidden w-9 h-9 rounded-xl bg-gradient-to-tr from-rosa to-caramelo text-white flex items-center justify-center text-base shadow-xs">
+            <i class="fa-solid fa-cloud-meatball"></i>
+          </div>
+          <div>
+            <h1 id="page-title" class="font-display text-lg md:text-2xl font-bold text-slate-800 leading-tight">Dashboard</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Visão geral da doceria em tempo real</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-seed-demo" onclick="confirmSeedData()" class="hidden text-xs font-semibold px-3 py-2 rounded-xl bg-caramelo-light text-amber-800 hover:bg-caramelo/30 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> <span class="hidden sm:inline">Dados Exemplo</span>
+          </button>
+          <button onclick="navigateTo('pdv')" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-rosa text-white hover:bg-rosa-dark shadow-xs transition flex items-center gap-1.5">
+            <i class="fa-solid fa-cash-register"></i> <span class="hidden sm:inline">Nova Venda</span>
+          </button>
+          <button onclick="openMobileMenu()" class="md:hidden w-10 h-10 rounded-xl bg-creme text-slate-700 flex items-center justify-center">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- CONTEÚDO DINÂMICO DAS TELAS -->
+      <main id="main-content" class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto space-y-6">
+        <!-- Renderizado via JavaScript -->
+      </main>
+    </div>
+
+    <!-- BARRA DE NAVEGAÇÃO INFERIOR MOBILE -->
+    <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-orange-100 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] px-2 py-1.5 flex justify-around items-center">
+      <!-- Renderizado via JavaScript -->
+    </nav>
+  </div>
+
+  <!-- ==================== SCRIPT PRINCIPAL (FIREBASE + LÓGICA) ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       CONFIGURAÇÃO DO FIREBASE
+       - No ambiente de preview, usa automaticamente __firebase_config.
+       - Ao publicar no GitHub Pages ou Firebase Hosting, substitua os valores
+         do objeto fallbackConfig abaixo pelas credenciais do seu projeto Firebase.
+    ========================================================================= */
+    const fallbackConfig = {
+      apiKey: "SUA_API_KEY_AQUI",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      projectId: "SEU_PROJETO",
+      storageBucket: "SEU_PROJETO.appspot.com",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : fallbackConfig;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'pipoca-e-nuvem-doceria';
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    /* Helper para caminhos estritos do Firestore (Regra 1) */
+    const colRef = (name) => collection(db, 'artifacts', appId, 'public', 'data', name);
+    const docRef = (name, id) => doc(db, 'artifacts', appId, 'public', 'data', name, id);
+
+    /* =========================================================================
+       ESTADO GLOBAL EM MEMÓRIA
+    ========================================================================= */
+    const state = {
+      authUser: null,
+      profile: { name: 'Visitante', email: '', role: 'owner' }, // 'owner' | 'employee'
+      authMode: 'login',
+      currentView: 'dashboard',
+      catalogTab: 'products', // 'products' | 'categories' | 'supplies' | 'costing'
+      selectedEventId: null,
+      unsubscribers: [],
+      charts: {},
+
+      // Coleções em tempo real do Firestore
+      users: [],
+      pointsOfSale: [],
+      categories: [],
+      products: [],
+      supplies: [],
+      stockLevels: [],     // { id, posId, itemType: 'product'|'supply', itemId, variationId, quantity }
+      stockMovements: [],  // { id, date, itemType, itemId, itemName, variationName, type, quantity, fromPosId, toPosId, reason, user }
+      cashSessions: [],    // { id, posId, status: 'open'|'closed', openedAt, closedAt, openingBalance, countedBalance, difference, openedBy }
+      transactions: [],    // { id, date, type: 'sale'|'expense'|'supply_in'|'withdrawal', posId, eventId, cashSessionId, paymentMethod, amount, costTotal, discount, description, category, items, user }
+      events: [],          // { id, name, date, location, status, fixedCosts, stockTaken: [{productId, variationId, name, qty, unitCost, returnedQty, realLeftover}] }
+
+      // Estado do PDV
+      pdv: {
+        posId: '',
+        eventId: '',
+        categoryFilter: 'all',
+        search: '',
+        cart: [], // { productId, variationId, name, variationLabel, price, unitCost, qty }
+        discount: 0,
+        paymentMethod: 'Pix',
+        mobileCartOpen: false
+      },
+
+      // Filtros de Estoque, Financeiro e Relatórios
+      stockFilterPos: 'all',
+      stockSearch: '',
+      finFilterPos: 'all',
+      finFilterType: 'all',
+      reportFilters: {
+        startDate: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().slice(0, 10),
+        endDate: new Date().toISOString().slice(0, 10),
+        posId: 'all',
+        categoryId: 'all'
+      }
+    };
+
+    /* =========================================================================
+       UTILITÁRIOS DE FORMATAÇÃO E UI
+    ========================================================================= */
+    const fmtBRL = (val) => Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '-';
+    const fmtDateTime = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+    const uid = () => Math.random().toString(36).slice(2, 10);
+    const isOwner = () => state.profile.role === 'owner';
+
+    function showToast(msg, type = 'success') {
+      const colors = {
+        success: 'bg-menta text-white',
+        error: 'bg-rose-500 text-white',
+        info: 'bg-uva text-white',
+        warning: 'bg-caramelo text-slate-900'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info',
+        warning: 'fa-triangle-exclamation'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg text-sm font-medium animate-slide-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span class="flex-1">${msg}</span>`;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => { el.remove(); }, 3200);
+    }
+
+    window.openModal = (title, bodyHTML, footerHTML = '') => {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHTML;
+      document.getElementById('modal-footer').innerHTML = footerHTML || `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm">Fechar</button>`;
+      const modal = document.getElementById('global-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeModal = () => {
+      const modal = document.getElementById('global-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    /* =========================================================================
+       AUTENTICAÇÃO E INICIALIZAÇÃO DO FIRESTORE
+    ========================================================================= */
+    window.switchAuthTab = (mode) => {
+      state.authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('register-name-group').classList.toggle('hidden', !isReg);
+      document.getElementById('register-role-group').classList.toggle('hidden', !isReg);
+      document.getElementById('auth-submit-btn').textContent = isReg ? 'Criar Conta e Entrar' : 'Entrar no Sistema';
+      document.getElementById('tab-login-btn').className = !isReg
+        ? 'py-2.5 rounded-xl text-sm font-semibold bg-white text-rosa shadow-xs transition'
+        : 'py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:text-slate-700 transition';
+      document.getElementById('tab-register-btn').className = isReg
+        ? 'py-2.5 rounded-xl text-sm font-semibold bg-white text-rosa shadow-xs transition'
+        : 'py-2.5 rounded-xl text-sm font-semibold text-slate-500 hover:text-slate-700 transition';
+    };
+
+    async function ensureFirebaseAuth() {
+      if (auth.currentUser) return auth.currentUser;
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        const res = await signInWithCustomToken(auth, __initial_auth_token);
+        return res.user;
+      }
+      const res = await signInAnonymously(auth);
+      return res.user;
+    }
+
+    window.handleAuthSubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+      const role = document.getElementById('auth-role').value;
+
+      try {
+        if (state.authMode === 'register') {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await setDoc(docRef('users', cred.user.uid), { name, email, role, createdAt: new Date().toISOString() });
+          enterApp(cred.user, { name, email, role });
+          showToast('Conta criada com sucesso!');
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          const existing = state.users.find(u => u.id === cred.user.uid || u.email === email);
+          enterApp(cred.user, existing || { name: email.split('@')[0], email, role: 'owner' });
+          showToast('Bem-vindo(a) de volta!');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Erro na autenticação. Tente os botões de Acesso Rápido Demo.', 'error');
+      }
+    };
+
+    window.quickDemoLogin = async (role) => {
+      try {
+        const user = await ensureFirebaseAuth();
+        const profile = role === 'owner'
+          ? { name: 'Ana Paula (Dona)', email: 'dona@pipocaenuvem.com', role: 'owner' }
+          : { name: 'Lucas (Operador)', email: 'equipe@pipocaenuvem.com', role: 'employee' };
+        await setDoc(docRef('users', user.uid), { ...profile, updatedAt: new Date().toISOString() }, { merge: true });
+        enterApp(user, profile);
+        showToast(`Acesso rápido como ${role === 'owner' ? 'Dono' : 'Funcionário'} ativado!`);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao conectar ao Firebase.', 'error');
+      }
+    };
+
+    window.toggleRoleDemo = () => {
+      state.profile.role = isOwner() ? 'employee' : 'owner';
+      state.profile.name = isOwner() ? 'Ana Paula (Dona)' : 'Lucas (Operador)';
+      if (!isOwner() && ['reports', 'catalog'].includes(state.currentView)) {
+        state.currentView = 'dashboard';
+      }
+      updateUserUI();
+      renderNavigation();
+      renderCurrentView();
+      showToast(`Perfil alternado para: ${isOwner() ? 'Dono' : 'Funcionário'}`, 'info');
+    };
+
+    window.handleLogout = async () => {
+      try {
+        unsubscribeAll();
+        await signOut(auth);
+      } catch (e) { console.error(e); }
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      showToast('Sessão encerrada.', 'info');
+    };
+
+    function enterApp(user, profile) {
+      state.authUser = user;
+      state.profile = profile;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      updateUserUI();
+      renderNavigation();
+      subscribeCollections();
+      renderCurrentView();
+    }
+
+    function updateUserUI() {
+      document.getElementById('sidebar-user-name').textContent = state.profile.name;
+      document.getElementById('sidebar-user-email').textContent = state.profile.email;
+      const badge = document.getElementById('sidebar-role-badge');
+      badge.textContent = isOwner() ? 'Dono (Admin)' : 'Funcionário';
+      badge.className = isOwner()
+        ? 'inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-uva-light text-uva'
+        : 'inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-menta-light text-menta-dark';
+    }
+
+    function unsubscribeAll() {
+      state.unsubscribers.forEach(fn => fn && fn());
+      state.unsubscribers = [];
+    }
+
+    function subscribeCollections() {
+      if (!state.authUser) return;
+      unsubscribeAll();
+      const cols = ['users', 'pointsOfSale', 'categories', 'products', 'supplies', 'stockLevels', 'stockMovements', 'cashSessions', 'transactions', 'events'];
+      cols.forEach(colName => {
+        const unsub = onSnapshot(
+          colRef(colName),
+          (snap) => {
+            state[colName] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            // Garante POS padrão selecionado no PDV
+            if (colName === 'pointsOfSale' && !state.pdv.posId && state.pointsOfSale.length) {
+              state.pdv.posId = state.pointsOfSale[0].id;
+            }
+            // Mostra botão de seed se o banco estiver vazio
+            const isEmpty = state.products.length === 0 && state.pointsOfSale.length === 0;
+            document.getElementById('btn-seed-demo').classList.toggle('hidden', !isEmpty);
+            renderCurrentView();
+          },
+          (err) => {
+            console.error(`Erro ao escutar ${colName}:`, err);
+          }
+        );
+        state.unsubscribers.push(unsub);
+      });
+    }
+
+    /* =========================================================================
+       DADOS DE EXEMPLO (SEED INICIAL)
+    ========================================================================= */
+    window.confirmSeedData = () => {
+      openModal(
+        'Carregar Dados de Exemplo',
+        `<p class="text-sm text-slate-600">Deseja popular o banco com produtos realistas da <strong>Pipoca & Nuvem</strong> (Pipocas Gourmet, Algodão Doce, Kits, Insumos, Pontos de Venda, Estoque inicial e um Evento)?</p>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm">Cancelar</button>
+         <button onclick="seedDemoData()" class="px-5 py-2 rounded-xl bg-rosa text-white font-semibold text-sm">Sim, Carregar Tudo</button>`
+      );
+    };
+
+    window.seedDemoData = async () => {
+      closeModal();
+      if (!state.authUser) return;
+      showToast('Carregando dados iniciais...', 'info');
+      try {
+        // 1. Pontos de Venda
+        const posLoja = await addDoc(colRef('pointsOfSale'), { name: 'Loja Fixa', type: 'fixed', address: 'Rua das Flores, 120 - Centro', active: true });
+        const posTrailer = await addDoc(colRef('pointsOfSale'), { name: 'Trailer Gourmet', type: 'trailer', address: 'Praça da Lagoa / Itinerante', active: true });
+        const posEventos = await addDoc(colRef('pointsOfSale'), { name: 'Eventos & Feiras', type: 'event', address: 'Pontos Avulsos', active: true });
+
+        // 2. Categorias
+        const catPipoca = await addDoc(colRef('categories'), { name: 'Pipoca Gourmet', emoji: '🍿', color: '#FFB703' });
+        const catAlgodao = await addDoc(colRef('categories'), { name: 'Algodão Doce', emoji: '☁️', color: '#FF5C8D' });
+        const catBebidas = await addDoc(colRef('categories'), { name: 'Bebidas', emoji: '🥤', color: '#00B894' });
+        const catKits = await addDoc(colRef('categories'), { name: 'Kits & Sazonais', emoji: '🎁', color: '#6C5CE7' });
+
+        // 3. Insumos
+        const supMilho = await addDoc(colRef('supplies'), { name: 'Milho Mushroom', unit: 'g', unitCost: 0.025, stock: 5000, minStock: 1000 });
+        const supNinho = await addDoc(colRef('supplies'), { name: 'Leite Ninho', unit: 'g', unitCost: 0.055, stock: 2400, minStock: 600 });
+        const supChoc = await addDoc(colRef('supplies'), { name: 'Chocolate / Nutella', unit: 'g', unitCost: 0.075, stock: 1800, minStock: 500 });
+        const supPote = await addDoc(colRef('supplies'), { name: 'Pote 500ml com Tampa', unit: 'un', unitCost: 1.20, stock: 180, minStock: 50 });
+        const supAcucar = await addDoc(colRef('supplies'), { name: 'Açúcar Colorido', unit: 'g', unitCost: 0.015, stock: 3000, minStock: 800 });
+
+        // 4. Produtos Finais com Variações e Ficha de Custo
+        const p1 = await addDoc(colRef('products'), {
+          name: 'Pipoca Ninho com Nutella',
+          categoryId: catPipoca.id,
+          active: true,
+          variations: [
+            { id: 'v1', flavor: 'Ninho', filling: 'Nutella', size: 'Pote 500ml', price: 18.00, minStock: 10, costExtra: 0.80, recipe: [{ supplyId: supMilho.id, qty: 60 }, { supplyId: supNinho.id, qty: 35 }, { supplyId: supChoc.id, qty: 30 }, { supplyId: supPote.id, qty: 1 }] },
+            { id: 'v2', flavor: 'Ninho', filling: 'Nutella', size: 'Pacote 150g', price: 12.00, minStock: 15, costExtra: 0.50, recipe: [{ supplyId: supMilho.id, qty: 40 }, { supplyId: supNinho.id, qty: 20 }, { supplyId: supChoc.id, qty: 20 }] }
+          ]
+        });
+        const p2 = await addDoc(colRef('products'), {
+          name: 'Pipoca Ovomaltine Crocante',
+          categoryId: catPipoca.id,
+          active: true,
+          variations: [
+            { id: 'v3', flavor: 'Chocolate', filling: 'Ovomaltine', size: 'Pote 500ml', price: 17.00, minStock: 10, costExtra: 1.20, recipe: [{ supplyId: supMilho.id, qty: 60 }, { supplyId: supChoc.id, qty: 35 }, { supplyId: supPote.id, qty: 1 }] }
+          ]
+        });
+        const p3 = await addDoc(colRef('products'), {
+          name: 'Pipoca Caramelo Salgado',
+          categoryId: catPipoca.id,
+          active: true,
+          variations: [
+            { id: 'v4', flavor: 'Caramelo', filling: 'Flor de Sal', size: 'Pote 500ml', price: 15.00, minStock: 8, costExtra: 1.00, recipe: [{ supplyId: supMilho.id, qty: 60 }, { supplyId: supPote.id, qty: 1 }] }
+          ]
+        });
+        const p4 = await addDoc(colRef('products'), {
+          name: 'Algodão Doce no Pote',
+          categoryId: catAlgodao.id,
+          active: true,
+          variations: [
+            { id: 'v5', flavor: 'Morango Rosa', filling: 'Sem recheio', size: 'Pote 500ml', price: 10.00, minStock: 12, costExtra: 0.30, recipe: [{ supplyId: supAcucar.id, qty: 40 }, { supplyId: supPote.id, qty: 1 }] },
+            { id: 'v6', flavor: 'Blue Ice', filling: 'Sem recheio', size: 'Pote 500ml', price: 10.00, minStock: 12, costExtra: 0.30, recipe: [{ supplyId: supAcucar.id, qty: 40 }, { supplyId: supPote.id, qty: 1 }] }
+          ]
+        });
+        const p5 = await addDoc(colRef('products'), {
+          name: 'Refrigerante Lata 350ml',
+          categoryId: catBebidas.id,
+          active: true,
+          variations: [
+            { id: 'v7', flavor: 'Coca-Cola', filling: '-', size: '350ml', price: 6.50, minStock: 20, costExtra: 3.10, recipe: [] },
+            { id: 'v8', flavor: 'Guaraná', filling: '-', size: '350ml', price: 6.00, minStock: 20, costExtra: 2.80, recipe: [] }
+          ]
+        });
+        const p6 = await addDoc(colRef('products'), {
+          name: 'Kit Festa Doce',
+          categoryId: catKits.id,
+          active: true,
+          variations: [
+            { id: 'v9', flavor: '3 Pipocas + 2 Algodões', filling: 'Misto', size: 'Caixa Presente', price: 65.00, minStock: 5, costExtra: 28.00, recipe: [] }
+          ]
+        });
+
+        // 5. Estoque Inicial por Ponto
+        const stocks = [
+          { posId: posLoja.id, itemType: 'product', itemId: p1.id, variationId: 'v1', quantity: 25 },
+          { posId: posLoja.id, itemType: 'product', itemId: p1.id, variationId: 'v2', quantity: 18 },
+          { posId: posLoja.id, itemType: 'product', itemId: p2.id, variationId: 'v3', quantity: 6 }, // abaixo do mínimo!
+          { posId: posLoja.id, itemType: 'product', itemId: p3.id, variationId: 'v4', quantity: 14 },
+          { posId: posLoja.id, itemType: 'product', itemId: p4.id, variationId: 'v5', quantity: 20 },
+          { posId: posLoja.id, itemType: 'product', itemId: p5.id, variationId: 'v7', quantity: 30 },
+          { posId: posLoja.id, itemType: 'product', itemId: p6.id, variationId: 'v9', quantity: 8 },
+          { posId: posTrailer.id, itemType: 'product', itemId: p1.id, variationId: 'v1', quantity: 15 },
+          { posId: posTrailer.id, itemType: 'product', itemId: p4.id, variationId: 'v5', quantity: 10 },
+          { posId: posTrailer.id, itemType: 'product', itemId: p5.id, variationId: 'v7', quantity: 12 }
+        ];
+        for (const s of stocks) await addDoc(colRef('stockLevels'), s);
+
+        // 6. Caixa Aberto na Loja Fixa
+        const session = await addDoc(colRef('cashSessions'), {
+          posId: posLoja.id,
+          status: 'open',
+          openedAt: new Date().toISOString(),
+          openingBalance: 150.00,
+          openedBy: state.profile.name
+        });
+
+        // 7. Vendas de exemplo nos últimos dias
+        const today = new Date();
+        const daysAgo = (n) => new Date(today.getTime() - n * 86400000).toISOString();
+        await addDoc(colRef('transactions'), {
+          date: daysAgo(2), type: 'sale', posId: posLoja.id, cashSessionId: session.id,
+          paymentMethod: 'Pix', amount: 54.00, costTotal: 20.40, discount: 0,
+          description: 'Venda Balcão', user: state.profile.name,
+          items: [{ productId: p1.id, variationId: 'v1', name: 'Pipoca Ninho com Nutella', variationLabel: 'Ninho / Pote 500ml', qty: 3, price: 18, unitCost: 6.8 }]
+        });
+        await addDoc(colRef('transactions'), {
+          date: daysAgo(1), type: 'sale', posId: posTrailer.id,
+          paymentMethod: 'Crédito', amount: 44.00, costTotal: 15.20, discount: 0,
+          description: 'Venda Trailer', user: state.profile.name,
+          items: [
+            { productId: p2.id, variationId: 'v3', name: 'Pipoca Ovomaltine Crocante', variationLabel: 'Chocolate / Pote 500ml', qty: 2, price: 17, unitCost: 6.2 },
+            { productId: p4.id, variationId: 'v5', name: 'Algodão Doce no Pote', variationLabel: 'Morango Rosa / Pote 500ml', qty: 1, price: 10, unitCost: 2.1 }
+          ]
+        });
+        await addDoc(colRef('transactions'), {
+          date: daysAgo(0), type: 'sale', posId: posLoja.id, cashSessionId: session.id,
+          paymentMethod: 'Dinheiro', amount: 65.00, costTotal: 28.00, discount: 0,
+          description: 'Kit Festa', user: state.profile.name,
+          items: [{ productId: p6.id, variationId: 'v9', name: 'Kit Festa Doce', variationLabel: 'Caixa Presente', qty: 1, price: 65, unitCost: 28 }]
+        });
+        await addDoc(colRef('transactions'), {
+          date: daysAgo(0), type: 'expense', posId: posLoja.id, cashSessionId: session.id,
+          paymentMethod: 'Pix', amount: 85.00, description: 'Compra de embalagens extras', category: 'Embalagens', user: state.profile.name
+        });
+
+        // 8. Evento de exemplo
+        await addDoc(colRef('events'), {
+          name: 'Feira Gastronômica da Lagoa',
+          date: new Date(today.getTime() + 3 * 86400000).toISOString().slice(0, 10),
+          location: 'Lagoa Maior - Quiosque 4',
+          status: 'Em Andamento',
+          fixedCosts: 180.00,
+          stockTaken: [
+            { productId: p1.id, variationId: 'v1', name: 'Pipoca Ninho com Nutella (Pote 500ml)', qty: 30, unitCost: 6.80, returnedQty: 0, realLeftover: null },
+            { productId: p4.id, variationId: 'v5', name: 'Algodão Doce no Pote (Morango Rosa)', qty: 25, unitCost: 2.10, returnedQty: 0, realLeftover: null }
+          ]
+        });
+
+        showToast('Dados de exemplo carregados com sucesso!');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao carregar dados de exemplo.', 'error');
+      }
+    };
+
+    /* =========================================================================
+       NAVEGAÇÃO E MENU (DESKTOP + MOBILE)
+    ========================================================================= */
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie', mobile: true, ownerOnly: false },
+      { id: 'pdv', label: 'PDV Rápido', icon: 'fa-cash-register', mobile: true, ownerOnly: false },
+      { id: 'stock', label: 'Estoque', icon: 'fa-boxes-stacked', mobile: true, ownerOnly: false },
+      { id: 'finance', label: 'Caixa & Fin.', icon: 'fa-wallet', mobile: true, ownerOnly: false },
+      { id: 'events', label: 'Eventos', icon: 'fa-calendar-star', mobile: false, ownerOnly: false },
+      { id: 'catalog', label: 'Catálogo', icon: 'fa-candy-cane', mobile: false, ownerOnly: true },
+      { id: 'reports', label: 'Relatórios', icon: 'fa-file-chart-column', mobile: false, ownerOnly: true }
+    ];
+
+    function renderNavigation() {
+      const allowed = NAV_ITEMS.filter(i => !i.ownerOnly || isOwner());
+
+      // Desktop Sidebar
+      document.getElementById('desktop-nav').innerHTML = allowed.map(item => {
+        const active = state.currentView === item.id;
+        return `
+          <button onclick="navigateTo('${item.id}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition ${active ? 'bg-rosa text-white shadow-sm' : 'text-slate-600 hover:bg-creme hover:text-rosa'}">
+            <i class="fa-solid ${item.icon} w-5 text-center"></i>
+            <span>${item.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Mobile Bottom Nav
+      const mobileItems = allowed.filter(i => i.mobile);
+      document.getElementById('mobile-bottom-nav').innerHTML = mobileItems.map(item => {
+        const active = state.currentView === item.id;
+        return `
+          <button onclick="navigateTo('${item.id}')" class="flex flex-col items-center justify-center py-1 px-3 rounded-xl transition ${active ? 'text-rosa' : 'text-slate-400'}">
+            <i class="fa-solid ${item.icon} text-lg"></i>
+            <span class="text-[10px] font-semibold mt-0.5">${item.label.split(' ')[0]}</span>
+          </button>
+        `;
+      }).join('') + `
+        <button onclick="openMobileMenu()" class="flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400">
+          <i class="fa-solid fa-ellipsis text-lg"></i>
+          <span class="text-[10px] font-semibold mt-0.5">Mais</span>
+        </button>
+      `;
+    }
+
+    window.navigateTo = (viewId) => {
+      state.currentView = viewId;
+      renderNavigation();
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.openMobileMenu = () => {
+      const allowed = NAV_ITEMS.filter(i => !i.ownerOnly || isOwner());
+      const html = `
+        <div class="space-y-2">
+          ${allowed.map(item => `
+            <button onclick="closeModal(); navigateTo('${item.id}')" class="w-full flex items-center gap-3 p-3.5 rounded-2xl ${state.currentView === item.id ? 'bg-rosa text-white' : 'bg-creme text-slate-700'} font-semibold text-sm">
+              <i class="fa-solid ${item.icon} w-5"></i> ${item.label}
+            </button>
+          `).join('')}
+          <hr class="my-3 border-orange-100" />
+          <button onclick="closeModal(); toggleRoleDemo()" class="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-uva-light text-uva font-semibold text-sm">
+            <i class="fa-solid fa-repeat w-5"></i> Alternar Perfil (${isOwner() ? 'Ir p/ Funcionário' : 'Ir p/ Dono'})
+          </button>
+          <button onclick="closeModal(); handleLogout()" class="w-full flex items-center gap-3 p-3.5 rounded-2xl bg-rose-50 text-rose-600 font-semibold text-sm">
+            <i class="fa-solid fa-right-from-bracket w-5"></i> Sair da Conta
+          </button>
+        </div>
+      `;
+      openModal('Menu Completo', html, `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm">Fechar</button>`);
+    };
+
+    /* =========================================================================
+       HELPERS DE CÁLCULO DE CUSTO, ESTOQUE E FINANCEIRO
+    ========================================================================= */
+    function calcVariationCost(variation) {
+      if (!variation) return 0;
+      const recipeCost = (variation.recipe || []).reduce((acc, r) => {
+        const sup = state.supplies.find(s => s.id === r.supplyId);
+        return acc + (sup ? Number(sup.unitCost || 0) * Number(r.qty || 0) : 0);
+      }, 0);
+      return recipeCost + Number(variation.costExtra || 0);
+    }
+
+    function getStockQty(posId, productId, variationId) {
+      const rec = state.stockLevels.find(s => s.posId === posId && s.itemType === 'product' && s.itemId === productId && s.variationId === variationId);
+      return rec ? Number(rec.quantity || 0) : 0;
+    }
+
+    function getLowStockAlerts() {
+      const alerts = [];
+      // Produtos
+      state.stockLevels.forEach(s => {
+        if (s.itemType !== 'product') return;
+        const prod = state.products.find(p => p.id === s.itemId);
+        if (!prod || !prod.active) return;
+        const v = (prod.variations || []).find(vr => vr.id === s.variationId);
+        if (!v) return;
+        if (Number(s.quantity) <= Number(v.minStock || 5)) {
+          const pos = state.pointsOfSale.find(p => p.id === s.posId);
+          alerts.push({ type: 'Produto', name: `${prod.name} (${v.size})`, pos: pos ? pos.name : '-', qty: s.quantity, min: v.minStock || 5 });
+        }
+      });
+      // Insumos
+      state.supplies.forEach(sup => {
+        if (Number(sup.stock || 0) <= Number(sup.minStock || 0)) {
+          alerts.push({ type: 'Insumo', name: sup.name, pos: 'Estoque Central', qty: `${sup.stock}${sup.unit}`, min: `${sup.minStock}${sup.unit}` });
+        }
+      });
+      return alerts;
+    }
+
+    function getCashBalance() {
+      let total = 0;
+      state.cashSessions.filter(c => c.status === 'open').forEach(c => total += Number(c.openingBalance || 0));
+      state.transactions.forEach(t => {
+        if (t.type === 'sale' || t.type === 'supply_in') total += Number(t.amount || 0);
+        if (t.type === 'expense' || t.type === 'withdrawal') total -= Number(t.amount || 0);
+      });
+      return total;
+    }
+
+    /* =========================================================================
+       ROTEADOR DE TELAS
+    ========================================================================= */
+    function renderCurrentView() {
+      const titles = {
+        dashboard: ['Dashboard', 'Visão geral da doceria em tempo real'],
+        pdv: ['PDV Rápido', 'Toque nos produtos para montar o pedido'],
+        catalog: ['Catálogo & Custos', 'Produtos, categorias, insumos e ficha técnica'],
+        stock: ['Estoque Multi-Ponto', 'Controle por ponto de venda e histórico'],
+        finance: ['Financeiro & Caixa', 'Abertura, fechamento, sangrias e despesas'],
+        events: ['Eventos & Feiras', 'Estoque levado, vendas, sobras e lucro final'],
+        reports: ['Relatórios & Exportação', 'Análises por período, categoria e ponto']
+      };
+      const [t, sub] = titles[state.currentView] || ['Pipoca & Nuvem', ''];
+      document.getElementById('page-title').textContent = t;
+      document.getElementById('page-subtitle').textContent = sub;
+
+      const main = document.getElementById('main-content');
+      if (state.currentView === 'dashboard') renderDashboard(main);
+      else if (state.currentView === 'pdv') renderPDV(main);
+      else if (state.currentView === 'catalog') renderCatalog(main);
+      else if (state.currentView === 'stock') renderStock(main);
+      else if (state.currentView === 'finance') renderFinance(main);
+      else if (state.currentView === 'events') renderEvents(main);
+      else if (state.currentView === 'reports') renderReports(main);
+    }
+
+    /* =========================================================================
+       1. TELA DASHBOARD
+    ========================================================================= */
+    function renderDashboard(container) {
+      const sales = state.transactions.filter(t => t.type === 'sale');
+      const expenses = state.transactions.filter(t => t.type === 'expense');
+      const totalRevenue = sales.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const totalCMV = sales.reduce((a, b) => a + Number(b.costTotal || 0), 0);
+      const totalExp = expenses.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const estProfit = totalRevenue - totalCMV - totalExp;
+      const cashBalance = getCashBalance();
+      const alerts = getLowStockAlerts();
+      const upcomingEvents = state.events.filter(e => e.status !== 'Finalizado');
+
+      container.innerHTML = `
+        ${state.products.length === 0 ? `
+          <div class="bg-gradient-to-r from-rosa to-caramelo text-white p-5 rounded-3xl shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <h3 class="font-display text-xl font-bold">Bem-vindo à Pipoca & Nuvem! 🍿☁️</h3>
+              <p class="text-sm text-white/90">Seu banco de dados está vazio. Clique ao lado para carregar produtos, insumos e vendas de exemplo.</p>
+            </div>
+            <button onclick="seedDemoData()" class="px-5 py-3 rounded-2xl bg-white text-rosa font-bold text-sm shadow-sm hover:scale-105 transition shrink-0">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Carregar Dados Exemplo
+            </button>
+          </div>
+        ` : ''}
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">Faturamento</span>
+              <span class="w-8 h-8 rounded-xl bg-rosa-light text-rosa flex items-center justify-center"><i class="fa-solid fa-sack-dollar"></i></span>
+            </div>
+            <p class="font-display text-xl sm:text-2xl font-bold text-slate-800">${fmtBRL(totalRevenue)}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${sales.length} vendas registradas</p>
+          </div>
+
+          ${isOwner() ? `
+          <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">Lucro Estimado</span>
+              <span class="w-8 h-8 rounded-xl bg-menta-light text-menta-dark flex items-center justify-center"><i class="fa-solid fa-arrow-trend-up"></i></span>
+            </div>
+            <p class="font-display text-xl sm:text-2xl font-bold ${estProfit >= 0 ? 'text-menta-dark' : 'text-rose-500'}">${fmtBRL(estProfit)}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Receita - CMV - Desp.</p>
+          </div>` : ''}
+
+          <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">Saldo em Caixa</span>
+              <span class="w-8 h-8 rounded-xl bg-uva-light text-uva flex items-center justify-center"><i class="fa-solid fa-wallet"></i></span>
+            </div>
+            <p class="font-display text-xl sm:text-2xl font-bold text-slate-800">${fmtBRL(cashBalance)}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Consolidado atual</p>
+          </div>
+
+          <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs cursor-pointer hover:border-caramelo transition" onclick="navigateTo('stock')">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">Estoque Baixo</span>
+              <span class="w-8 h-8 rounded-xl bg-caramelo-light text-amber-700 flex items-center justify-center"><i class="fa-solid fa-triangle-exclamation"></i></span>
+            </div>
+            <p class="font-display text-xl sm:text-2xl font-bold text-amber-600">${alerts.length}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Itens abaixo do mínimo</p>
+          </div>
+
+          <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs cursor-pointer hover:border-rosa transition col-span-2 lg:col-span-1" onclick="navigateTo('events')">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-500">Eventos Ativos</span>
+              <span class="w-8 h-8 rounded-xl bg-pink-100 text-rosa flex items-center justify-center"><i class="fa-solid fa-calendar-day"></i></span>
+            </div>
+            <p class="font-display text-xl sm:text-2xl font-bold text-slate-800">${upcomingEvents.length}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5 truncate">${upcomingEvents[0] ? upcomingEvents[0].name : 'Nenhum agendado'}</p>
+          </div>
+        </div>
+
+        <!-- GRÁFICOS -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs lg:col-span-2">
+            <h3 class="font-display text-base font-semibold text-slate-800 mb-3">Faturamento por Dia</h3>
+            <div class="h-60"><canvas id="chart-revenue"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs">
+            <h3 class="font-display text-base font-semibold text-slate-800 mb-3">Vendas por Ponto</h3>
+            <div class="h-60"><canvas id="chart-pos"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs">
+            <h3 class="font-display text-base font-semibold text-slate-800 mb-3">Top Produtos Mais Vendidos</h3>
+            <div class="h-60"><canvas id="chart-top-products"></canvas></div>
+          </div>
+
+          <!-- ALERTAS DE ESTOQUE BAIXO -->
+          <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display text-base font-semibold text-slate-800">Alertas de Estoque Baixo</h3>
+              <button onclick="navigateTo('stock')" class="text-xs font-semibold text-rosa hover:underline">Ver estoque</button>
+            </div>
+            <div class="flex-1 overflow-y-auto max-h-60 space-y-2">
+              ${alerts.length === 0 ? `<p class="text-sm text-slate-400 py-8 text-center">Tudo certo! Nenhum item abaixo do mínimo.</p>` : alerts.map(a => `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-caramelo-light/50 border border-caramelo/30">
+                  <div>
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white text-amber-700 mr-1">${a.type}</span>
+                    <span class="text-sm font-semibold text-slate-800">${a.name}</span>
+                    <p class="text-xs text-slate-500 mt-0.5">${a.pos}</p>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-sm font-bold text-rose-600">${a.qty}</span>
+                    <p class="text-[10px] text-slate-400">Mín: ${a.min}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderDashboardCharts(sales);
+    }
+
+    function renderDashboardCharts(sales) {
+      Object.values(state.charts).forEach(c => c && c.destroy());
+      state.charts = {};
+
+      // 1. Faturamento por Dia
+      const byDay = {};
+      sales.forEach(s => {
+        const d = (s.date || '').slice(0, 10);
+        byDay[d] = (byDay[d] || 0) + Number(s.amount || 0);
+      });
+      const days = Object.keys(byDay).sort();
+      const ctxRev = document.getElementById('chart-revenue');
+      if (ctxRev) {
+        state.charts.rev = new Chart(ctxRev, {
+          type: 'line',
+          data: {
+            labels: days.map(d => d.split('-').reverse().slice(0, 2).join('/')),
+            datasets: [{
+              label: 'Faturamento (R$)',
+              data: days.map(d => byDay[d]),
+              borderColor: '#FF5C8D',
+              backgroundColor: 'rgba(255, 92, 141, 0.15)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 4
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+
+      // 2. Vendas por Ponto
+      const byPos = {};
+      sales.forEach(s => {
+        const pos = state.pointsOfSale.find(p => p.id === s.posId);
+        const label = pos ? pos.name : 'Outros';
+        byPos[label] = (byPos[label] || 0) + Number(s.amount || 0);
+      });
+      const ctxPos = document.getElementById('chart-pos');
+      if (ctxPos) {
+        state.charts.pos = new Chart(ctxPos, {
+          type: 'doughnut',
+          data: {
+            labels: Object.keys(byPos),
+            datasets: [{
+              data: Object.values(byPos),
+              backgroundColor: ['#FF5C8D', '#FFB703', '#6C5CE7', '#00B894', '#74B9FF']
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+
+      // 3. Top Produtos
+      const byProd = {};
+      sales.forEach(s => {
+        (s.items || []).forEach(it => {
+          byProd[it.name] = (byProd[it.name] || 0) + Number(it.qty || 0);
+        });
+      });
+      const topEntries = Object.entries(byProd).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const ctxTop = document.getElementById('chart-top-products');
+      if (ctxTop) {
+        state.charts.top = new Chart(ctxTop, {
+          type: 'bar',
+          data: {
+            labels: topEntries.map(e => e[0]),
+            datasets: [{
+              label: 'Unidades Vendidas',
+              data: topEntries.map(e => e[1]),
+              backgroundColor: '#FFB703',
+              borderRadius: 8
+            }]
+          },
+          options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+    }
+
+    /* =========================================================================
+       2. TELA PDV RÁPIDO (MOBILE-FIRST)
+    ========================================================================= */
+    function renderPDV(container) {
+      const activeProducts = state.products.filter(p => p.active);
+      const filtered = activeProducts.filter(p => {
+        const matchCat = state.pdv.categoryFilter === 'all' || p.categoryId === state.pdv.categoryFilter;
+        const matchSearch = !state.pdv.search || p.name.toLowerCase().includes(state.pdv.search.toLowerCase());
+        return matchCat && matchSearch;
+      });
+
+      const subtotal = state.pdv.cart.reduce((a, i) => a + i.price * i.qty, 0);
+      const total = Math.max(0, subtotal - Number(state.pdv.discount || 0));
+      const totalItems = state.pdv.cart.reduce((a, i) => a + i.qty, 0);
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <!-- COLUNA PRODUTOS -->
+          <div class="lg:col-span-2 space-y-4">
+            <!-- Seletor Ponto de Venda e Evento -->
+            <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Ponto de Venda Ativo</label>
+                <select onchange="setPdvPos(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-creme font-semibold text-sm outline-none">
+                  ${state.pointsOfSale.map(p => `<option value="${p.id}" ${state.pdv.posId === p.id ? 'selected' : ''}>📍 ${p.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Vincular a Evento (Opcional)</label>
+                <select onchange="setPdvEvent(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-creme font-semibold text-sm outline-none">
+                  <option value="">Nenhum evento</option>
+                  ${state.events.filter(e => e.status !== 'Finalizado').map(e => `<option value="${e.id}" ${state.pdv.eventId === e.id ? 'selected' : ''}>🎉 ${e.name}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Busca e Categorias -->
+            <div class="space-y-3">
+              <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-3.5 text-slate-400"></i>
+                <input type="text" value="${state.pdv.search}" oninput="setPdvSearch(this.value)" placeholder="Buscar pipoca, algodão doce, bebida..." class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white border border-orange-100 shadow-xs outline-none focus:border-rosa text-sm" />
+              </div>
+              <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="setPdvCategory('all')" class="px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition ${state.pdv.categoryFilter === 'all' ? 'bg-rosa text-white shadow-xs' : 'bg-white text-slate-600 border border-orange-100'}">Todos</button>
+                ${state.categories.map(c => `
+                  <button onclick="setPdvCategory('${c.id}')" class="px-4 py-2 rounded-full text-xs font-semibold shrink-0 transition ${state.pdv.categoryFilter === c.id ? 'bg-rosa text-white shadow-xs' : 'bg-white text-slate-600 border border-orange-100'}">${c.emoji || '🍬'} ${c.name}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Grid de Produtos -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              ${filtered.length === 0 ? `<div class="col-span-full text-center py-12 text-slate-400 text-sm">Nenhum produto ativo encontrado.</div>` : filtered.map(p => {
+                const cat = state.categories.find(c => c.id === p.categoryId);
+                const minPrice = Math.min(...(p.variations || []).map(v => Number(v.price || 0)));
+                return `
+                  <button onclick="openVariationPicker('${p.id}')" class="text-left bg-white p-4 rounded-3xl border border-orange-100 shadow-xs hover:border-rosa hover:shadow-md active:scale-[0.98] transition flex flex-col justify-between min-h-[125px]">
+                    <div>
+                      <span class="inline-block text-lg mb-1">${cat ? cat.emoji : '🍿'}</span>
+                      <h4 class="font-bold text-slate-800 text-sm leading-snug line-clamp-2">${p.name}</h4>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${(p.variations || []).length} opção(ões)</p>
+                    </div>
+                    <div class="mt-3 flex items-center justify-between">
+                      <span class="font-display font-bold text-rosa text-base">${fmtBRL(minPrice)}</span>
+                      <span class="w-7 h-7 rounded-full bg-rosa-light text-rosa flex items-center justify-center text-xs"><i class="fa-solid fa-plus"></i></span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- COLUNA CARRINHO (DESKTOP) -->
+          <div class="hidden lg:block bg-white rounded-3xl border border-orange-100 shadow-sm p-5 sticky top-20">
+            ${renderCartHTML(subtotal, total)}
+          </div>
+        </div>
+
+        <!-- BARRA INFERIOR MOBILE DO CARRINHO -->
+        ${totalItems > 0 ? `
+          <div class="lg:hidden fixed bottom-16 inset-x-3 z-20">
+            <button onclick="openMobileCartModal()" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-rosa to-rosa-dark text-white shadow-xl flex items-center justify-between font-semibold">
+              <span class="flex items-center gap-2"><span class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs">${totalItems}</span> Ver Carrinho</span>
+              <span class="font-display text-lg">${fmtBRL(total)}</span>
+            </button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderCartHTML(subtotal, total) {
+      return `
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-display text-lg font-bold text-slate-800"><i class="fa-solid fa-bag-shopping text-rosa mr-2"></i>Pedido Atual</h3>
+          ${state.pdv.cart.length ? `<button onclick="clearCart()" class="text-xs text-rose-500 font-semibold hover:underline">Limpar</button>` : ''}
+        </div>
+        <div class="space-y-2.5 max-h-64 overflow-y-auto mb-4">
+          ${state.pdv.cart.length === 0 ? `<p class="text-sm text-slate-400 text-center py-8">Carrinho vazio.<br>Toque em um produto para adicionar.</p>` : state.pdv.cart.map((item, idx) => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-creme">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-800 truncate">${item.name}</p>
+                <p class="text-[11px] text-slate-500 truncate">${item.variationLabel} • ${fmtBRL(item.price)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="updateCartQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-600 font-bold">-</button>
+                <span class="text-xs font-bold w-5 text-center">${item.qty}</span>
+                <button onclick="updateCartQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-rosa text-white font-bold">+</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="border-t border-orange-100 pt-3 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">Desconto (R$)</span>
+            <input type="number" min="0" step="0.50" value="${state.pdv.discount}" onchange="setPdvDiscount(this.value)" class="w-24 text-right px-2.5 py-1.5 rounded-xl border border-slate-200 font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Forma de Pagamento</label>
+            <div class="grid grid-cols-2 gap-2">
+              ${['Pix', 'Dinheiro', 'Crédito', 'Débito'].map(pm => `
+                <button onclick="setPdvPayment('${pm}')" class="py-2 rounded-xl text-xs font-semibold border transition ${state.pdv.paymentMethod === pm ? 'bg-uva text-white border-uva' : 'bg-white text-slate-600 border-slate-200'}">${pm}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2">
+            <span class="text-sm font-bold text-slate-700">Total</span>
+            <span class="font-display text-2xl font-bold text-menta-dark">${fmtBRL(total)}</span>
+          </div>
+          <button onclick="finalizeSale()" ${state.pdv.cart.length === 0 ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl bg-menta hover:bg-menta-dark disabled:opacity-40 text-white font-bold shadow-md transition">
+            <i class="fa-solid fa-check mr-1"></i> Finalizar Venda
+          </button>
+        </div>
+      `;
+    }
+
+    window.setPdvPos = (v) => { state.pdv.posId = v; renderCurrentView(); };
+    window.setPdvEvent = (v) => { state.pdv.eventId = v; renderCurrentView(); };
+    window.setPdvCategory = (v) => { state.pdv.categoryFilter = v; renderCurrentView(); };
+    window.setPdvSearch = (v) => { state.pdv.search = v; renderCurrentView(); };
+    window.setPdvDiscount = (v) => { state.pdv.discount = Number(v || 0); renderCurrentView(); };
+    window.setPdvPayment = (v) => { state.pdv.paymentMethod = v; renderCurrentView(); };
+    window.clearCart = () => { state.pdv.cart = []; state.pdv.discount = 0; renderCurrentView(); };
+
+    window.openVariationPicker = (productId) => {
+      const p = state.products.find(x => x.id === productId);
+      if (!p) return;
+      if ((p.variations || []).length === 1) {
+        addToCart(p, p.variations[0]);
+        return;
+      }
+      const html = `<div class="space-y-2.5">` + (p.variations || []).map(v => {
+        const stock = getStockQty(state.pdv.posId, p.id, v.id);
+        return `
+          <button onclick="addToCartById('${p.id}', '${v.id}'); closeModal();" class="w-full flex items-center justify-between p-4 rounded-2xl border border-orange-100 hover:border-rosa bg-creme/50 transition text-left">
+            <div>
+              <p class="font-bold text-slate-800 text-sm">${v.flavor} ${v.filling && v.filling !== '-' ? '• ' + v.filling : ''}</p>
+              <p class="text-xs text-slate-500">${v.size} • Estoque no ponto: <strong>${stock}</strong></p>
+            </div>
+            <span class="font-display font-bold text-rosa text-base">${fmtBRL(v.price)}</span>
+          </button>
+        `;
+      }).join('') + `</div>`;
+      openModal(`Escolha a opção — ${p.name}`, html);
+    };
+
+    window.addToCartById = (pId, vId) => {
+      const p = state.products.find(x => x.id === pId);
+      const v = p && (p.variations || []).find(x => x.id === vId);
+      if (p && v) addToCart(p, v);
+    };
+
+    function addToCart(product, variation) {
+      const idx = state.pdv.cart.findIndex(c => c.productId === product.id && c.variationId === variation.id);
+      if (idx >= 0) state.pdv.cart[idx].qty += 1;
+      else {
+        state.pdv.cart.push({
+          productId: product.id,
+          variationId: variation.id,
+          name: product.name,
+          variationLabel: `${variation.flavor} (${variation.size})`,
+          price: Number(variation.price || 0),
+          unitCost: calcVariationCost(variation),
+          qty: 1
+        });
+      }
+      showToast(`${product.name} adicionado!`, 'info');
+      renderCurrentView();
+    }
+
+    window.updateCartQty = (idx, delta) => {
+      state.pdv.cart[idx].qty += delta;
+      if (state.pdv.cart[idx].qty <= 0) state.pdv.cart.splice(idx, 1);
+      renderCurrentView();
+      if (!document.getElementById('global-modal').classList.contains('hidden')) openMobileCartModal();
+    };
+
+    window.openMobileCartModal = () => {
+      const subtotal = state.pdv.cart.reduce((a, i) => a + i.price * i.qty, 0);
+      const total = Math.max(0, subtotal - Number(state.pdv.discount || 0));
+      openModal('Finalizar Pedido', renderCartHTML(subtotal, total), '<div></div>');
+    };
+
+    window.finalizeSale = async () => {
+      if (!state.authUser || state.pdv.cart.length === 0) return;
+      const subtotal = state.pdv.cart.reduce((a, i) => a + i.price * i.qty, 0);
+      const total = Math.max(0, subtotal - Number(state.pdv.discount || 0));
+      const costTotal = state.pdv.cart.reduce((a, i) => a + i.unitCost * i.qty, 0);
+      const openSession = state.cashSessions.find(c => c.posId === state.pdv.posId && c.status === 'open');
+
+      try {
+        // 1. Registra Transação
+        await addDoc(colRef('transactions'), {
+          date: new Date().toISOString(),
+          type: 'sale',
+          posId: state.pdv.posId,
+          eventId: state.pdv.eventId || null,
+          cashSessionId: openSession ? openSession.id : null,
+          paymentMethod: state.pdv.paymentMethod,
+          amount: total,
+          costTotal,
+          discount: Number(state.pdv.discount || 0),
+          description: `Venda PDV (${state.pdv.cart.length} itens)`,
+          items: state.pdv.cart,
+          user: state.profile.name
+        });
+
+        // 2. Baixa Automática no Estoque do Ponto
+        for (const item of state.pdv.cart) {
+          const existing = state.stockLevels.find(s => s.posId === state.pdv.posId && s.itemType === 'product' && s.itemId === item.productId && s.variationId === item.variationId);
+          if (existing) {
+            await updateDoc(docRef('stockLevels', existing.id), { quantity: Math.max(0, Number(existing.quantity) - item.qty) });
+          }
+          await addDoc(colRef('stockMovements'), {
+            date: new Date().toISOString(),
+            itemType: 'product',
+            itemId: item.productId,
+            itemName: item.name,
+            variationName: item.variationLabel,
+            type: 'saida',
+            quantity: item.qty,
+            fromPosId: state.pdv.posId,
+            toPosId: null,
+            reason: state.pdv.eventId ? 'Venda em Evento' : 'Venda PDV',
+            user: state.profile.name
+          });
+        }
+
+        state.pdv.cart = [];
+        state.pdv.discount = 0;
+        closeModal();
+        showToast(`Venda de ${fmtBRL(total)} registrada com sucesso!`);
+        renderCurrentView();
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao registrar venda.', 'error');
+      }
+    };
+
+    /* =========================================================================
+       3. CATÁLOGO FLEXÍVEL (PRODUTOS, CATEGORIAS, INSUMOS, FICHA DE CUSTO)
+    ========================================================================= */
+    function renderCatalog(container) {
+      const tabs = [
+        { id: 'products', label: 'Produtos Finais', icon: 'fa-box-open' },
+        { id: 'categories', label: 'Categorias', icon: 'fa-tags' },
+        { id: 'supplies', label: 'Insumos', icon: 'fa-wheat-awn' },
+        { id: 'costing', label: 'Ficha de Custo & Margem', icon: 'fa-calculator' }
+      ];
+
+      let tabContent = '';
+      if (state.catalogTab === 'products') {
+        tabContent = `
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-display text-lg font-bold">Produtos Finais (${state.products.length})</h3>
+            <button onclick="openProductModal()" class="px-4 py-2.5 rounded-xl bg-rosa text-white text-xs font-bold shadow-xs">+ Novo Produto</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${state.products.map(p => {
+              const cat = state.categories.find(c => c.id === p.categoryId);
+              return `
+                <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs flex flex-col justify-between gap-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-creme text-slate-600">${cat ? cat.emoji + ' ' + cat.name : 'Sem categoria'}</span>
+                      <h4 class="font-bold text-slate-800 mt-1.5">${p.name}</h4>
+                    </div>
+                    <button onclick="toggleProductActive('${p.id}', ${!p.active})" class="px-3 py-1 rounded-full text-xs font-bold ${p.active ? 'bg-menta-light text-menta-dark' : 'bg-slate-100 text-slate-400'}">
+                      ${p.active ? 'Ativo' : 'Inativo'}
+                    </button>
+                  </div>
+                  <div class="space-y-1">
+                    ${(p.variations || []).map(v => `
+                      <div class="flex justify-between text-xs bg-creme/70 px-3 py-1.5 rounded-xl">
+                        <span>${v.flavor} ${v.filling && v.filling !== '-' ? '(' + v.filling + ')' : ''} • <strong>${v.size}</strong></span>
+                        <span class="font-bold text-rosa">${fmtBRL(v.price)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="flex justify-end gap-2 pt-1">
+                    <button onclick="openProductModal('${p.id}')" class="text-xs font-semibold text-uva hover:underline">Editar</button>
+                    <button onclick="deleteDocItem('products', '${p.id}')" class="text-xs font-semibold text-rose-500 hover:underline">Excluir</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (state.catalogTab === 'categories') {
+        tabContent = `
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-display text-lg font-bold">Categorias Livres</h3>
+            <button onclick="openCategoryModal()" class="px-4 py-2.5 rounded-xl bg-rosa text-white text-xs font-bold">+ Nova Categoria</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            ${state.categories.map(c => `
+              <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-2xl">${c.emoji || '🍬'}</span>
+                  <span class="font-bold text-sm text-slate-800">${c.name}</span>
+                </div>
+                <button onclick="deleteDocItem('categories', '${c.id}')" class="text-slate-400 hover:text-rose-500"><i class="fa-solid fa-trash text-xs"></i></button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.catalogTab === 'supplies') {
+        tabContent = `
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-display text-lg font-bold">Insumos & Embalagens</h3>
+            <button onclick="openSupplyModal()" class="px-4 py-2.5 rounded-xl bg-rosa text-white text-xs font-bold">+ Novo Insumo</button>
+          </div>
+          <div class="bg-white rounded-3xl border border-orange-100 overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-creme text-xs text-slate-500 uppercase">
+                <tr><th class="p-3.5">Insumo</th><th class="p-3.5">Custo Unit.</th><th class="p-3.5">Estoque</th><th class="p-3.5">Mínimo</th><th class="p-3.5 text-right">Ações</th></tr>
+              </thead>
+              <tbody class="divide-y divide-orange-50">
+                ${state.supplies.map(s => `
+                  <tr>
+                    <td class="p-3.5 font-semibold text-slate-800">${s.name}</td>
+                    <td class="p-3.5">${fmtBRL(s.unitCost)} / ${s.unit}</td>
+                    <td class="p-3.5 font-bold ${Number(s.stock) <= Number(s.minStock) ? 'text-rose-600' : 'text-menta-dark'}">${s.stock} ${s.unit}</td>
+                    <td class="p-3.5 text-slate-500">${s.minStock} ${s.unit}</td>
+                    <td class="p-3.5 text-right space-x-2">
+                      <button onclick="openSupplyModal('${s.id}')" class="text-xs font-semibold text-uva">Editar</button>
+                      <button onclick="deleteDocItem('supplies', '${s.id}')" class="text-xs font-semibold text-rose-500">Excluir</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (state.catalogTab === 'costing') {
+        tabContent = `
+          <h3 class="font-display text-lg font-bold mb-4">Ficha de Custo & Margem de Lucro</h3>
+          <div class="space-y-3">
+            ${state.products.flatMap(p => (p.variations || []).map(v => {
+              const cost = calcVariationCost(v);
+              const price = Number(v.price || 0);
+              const profit = price - cost;
+              const margin = price > 0 ? (profit / price) * 100 : 0;
+              const badge = margin >= 50 ? 'bg-menta-light text-menta-dark' : margin >= 30 ? 'bg-caramelo-light text-amber-800' : 'bg-rose-100 text-rose-700';
+              return `
+                <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 class="font-bold text-slate-800 text-sm">${p.name} — ${v.flavor} (${v.size})</h4>
+                    <p class="text-xs text-slate-500 mt-0.5">${(v.recipe || []).length} insumo(s) + Custo extra ${fmtBRL(v.costExtra || 0)}</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3 text-xs">
+                    <div class="bg-creme px-3 py-1.5 rounded-xl"><span class="text-slate-400 block text-[10px]">Custo</span><strong>${fmtBRL(cost)}</strong></div>
+                    <div class="bg-creme px-3 py-1.5 rounded-xl"><span class="text-slate-400 block text-[10px]">Venda</span><strong>${fmtBRL(price)}</strong></div>
+                    <div class="bg-creme px-3 py-1.5 rounded-xl"><span class="text-slate-400 block text-[10px]">Lucro</span><strong class="text-menta-dark">${fmtBRL(profit)}</strong></div>
+                    <span class="px-3 py-1.5 rounded-xl font-bold ${badge}">${margin.toFixed(1)}%</span>
+                    <button onclick="openRecipeModal('${p.id}', '${v.id}')" class="px-3 py-1.5 rounded-xl bg-uva text-white font-semibold">Editar Ficha</button>
+                  </div>
+                </div>
+              `;
+            })).join('')}
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          ${tabs.map(t => `
+            <button onclick="setCatalogTab('${t.id}')" class="px-4 py-2.5 rounded-2xl text-xs font-bold shrink-0 flex items-center gap-2 transition ${state.catalogTab === t.id ? 'bg-uva text-white shadow-xs' : 'bg-white text-slate-600 border border-orange-100'}">
+              <i class="fa-solid ${t.icon}"></i> ${t.label}
+            </button>
+          `).join('')}
+        </div>
+        <div>${tabContent}</div>
+      `;
+    }
+
+    window.setCatalogTab = (t) => { state.catalogTab = t; renderCurrentView(); };
+    window.toggleProductActive = async (id, active) => {
+      await updateDoc(docRef('products', id), { active });
+      showToast(active ? 'Produto ativado na temporada!' : 'Produto pausado.', 'info');
+    };
+    window.deleteDocItem = async (col, id) => {
+      await deleteDoc(docRef(col, id));
+      showToast('Item removido.', 'info');
+    };
+
+    window.openCategoryModal = () => {
+      openModal('Nova Categoria', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Nome</label><input id="cat-name" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" placeholder="Ex: Doces Juninos" /></div>
+          <div><label class="text-xs font-bold text-slate-600">Emoji</label><input id="cat-emoji" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" value="🍬" /></div>
+        </div>
+      `, `<button onclick="saveCategory()" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Salvar</button>`);
+    };
+    window.saveCategory = async () => {
+      const name = document.getElementById('cat-name').value.trim();
+      const emoji = document.getElementById('cat-emoji').value.trim() || '🍬';
+      if (!name) return;
+      await addDoc(colRef('categories'), { name, emoji, color: '#FF5C8D' });
+      closeModal(); showToast('Categoria criada!');
+    };
+
+    window.openSupplyModal = (id = null) => {
+      const s = id ? state.supplies.find(x => x.id === id) : { name: '', unit: 'g', unitCost: 0, stock: 0, minStock: 10 };
+      openModal(id ? 'Editar Insumo' : 'Novo Insumo', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Nome do Insumo</label><input id="sup-name" value="${s.name}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs font-bold text-slate-600">Unidade</label>
+              <select id="sup-unit" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                ${['g', 'kg', 'ml', 'L', 'un'].map(u => `<option ${s.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="text-xs font-bold text-slate-600">Custo Unitário (R$)</label><input id="sup-cost" type="number" step="0.001" value="${s.unitCost}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs font-bold text-slate-600">Estoque Atual</label><input id="sup-stock" type="number" value="${s.stock}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
+            <div><label class="text-xs font-bold text-slate-600">Estoque Mínimo</label><input id="sup-min" type="number" value="${s.minStock}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
+          </div>
+        </div>
+      `, `<button onclick="saveSupply('${id || ''}')" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Salvar Insumo</button>`);
+    };
+    window.saveSupply = async (id) => {
+      const data = {
+        name: document.getElementById('sup-name').value.trim(),
+        unit: document.getElementById('sup-unit').value,
+        unitCost: Number(document.getElementById('sup-cost').value || 0),
+        stock: Number(document.getElementById('sup-stock').value || 0),
+        minStock: Number(document.getElementById('sup-min').value || 0)
+      };
+      if (!data.name) return;
+      if (id) await updateDoc(docRef('supplies', id), data);
+      else await addDoc(colRef('supplies'), data);
+      closeModal(); showToast('Insumo salvo!');
+    };
+
+    window.openProductModal = (id = null) => {
+      const p = id ? state.products.find(x => x.id === id) : { name: '', categoryId: state.categories[0]?.id || '', active: true, variations: [{ id: uid(), flavor: 'Tradicional', filling: '-', size: 'Pote 500ml', price: 15, minStock: 10, costExtra: 0, recipe: [] }] };
+      window._tempVars = JSON.parse(JSON.stringify(p.variations || []));
+      openModal(id ? 'Editar Produto' : 'Novo Produto', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Nome do Produto</label><input id="prod-name" value="${p.name}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
+          <div><label class="text-xs font-bold text-slate-600">Categoria</label>
+            <select id="prod-cat" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              ${state.categories.map(c => `<option value="${c.id}" ${p.categoryId === c.id ? 'selected' : ''}>${c.emoji} ${c.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="pt-2">
+            <div class="flex justify-between items-center mb-2">
+              <label class="text-xs font-bold text-slate-600">Variações (Sabor / Recheio / Tamanho)</label>
+              <button type="button" onclick="addTempVar()" class="text-xs font-bold text-rosa">+ Variação</button>
+            </div>
+            <div id="temp-vars-list" class="space-y-2"></div>
+          </div>
+        </div>
+      `, `<button onclick="saveProduct('${id || ''}')" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Salvar Produto</button>`);
+      renderTempVars();
+    };
+    window.renderTempVars = () => {
+      document.getElementById('temp-vars-list').innerHTML = window._tempVars.map((v, i) => `
+        <div class="p-3 rounded-2xl bg-creme space-y-2">
+          <div class="grid grid-cols-3 gap-2">
+            <input placeholder="Sabor" value="${v.flavor}" onchange="window._tempVars[${i}].flavor=this.value" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+            <input placeholder="Recheio" value="${v.filling}" onchange="window._tempVars[${i}].filling=this.value" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+            <input placeholder="Tamanho" value="${v.size}" onchange="window._tempVars[${i}].size=this.value" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 items-center">
+            <input type="number" step="0.5" placeholder="Preço R$" value="${v.price}" onchange="window._tempVars[${i}].price=Number(this.value)" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+            <input type="number" placeholder="Est. Mín" value="${v.minStock}" onchange="window._tempVars[${i}].minStock=Number(this.value)" class="px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+            <button type="button" onclick="window._tempVars.splice(${i},1); renderTempVars()" class="text-xs text-rose-500 font-semibold">Remover</button>
+          </div>
+        </div>
+      `).join('');
+    };
+    window.addTempVar = () => { window._tempVars.push({ id: uid(), flavor: '', filling: '-', size: 'Unidade', price: 10, minStock: 5, costExtra: 0, recipe: [] }); renderTempVars(); };
+    window.saveProduct = async (id) => {
+      const data = {
+        name: document.getElementById('prod-name').value.trim(),
+        categoryId: document.getElementById('prod-cat').value,
+        active: true,
+        variations: window._tempVars
+      };
+      if (!data.name) return;
+      if (id) await updateDoc(docRef('products', id), data);
+      else await addDoc(colRef('products'), data);
+      closeModal(); showToast('Produto salvo!');
+    };
+
+    window.openRecipeModal = (pId, vId) => {
+      const p = state.products.find(x => x.id === pId);
+      const v = p && p.variations.find(x => x.id === vId);
+      if (!v) return;
+      window._tempRecipe = JSON.parse(JSON.stringify(v.recipe || []));
+      openModal(`Ficha de Custo — ${p.name} (${v.size})`, `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Custo Extra / Mão de Obra / Gás (R$)</label>
+            <input id="rec-extra" type="number" step="0.10" value="${v.costExtra || 0}" class="w-full mt-1 px-3.5 py-2 rounded-xl border text-sm" />
+          </div>
+          <div class="flex justify-between items-center"><label class="text-xs font-bold text-slate-600">Insumos Utilizados</label>
+            <button onclick="window._tempRecipe.push({supplyId:'${state.supplies[0]?.id || ''}', qty:1}); renderTempRecipe()" class="text-xs font-bold text-rosa">+ Insumo</button>
+          </div>
+          <div id="temp-recipe-list" class="space-y-2"></div>
+        </div>
+      `, `<button onclick="saveRecipe('${pId}', '${vId}')" class="px-5 py-2.5 rounded-xl bg-uva text-white font-bold text-sm">Salvar Ficha</button>`);
+      renderTempRecipe();
+    };
+    window.renderTempRecipe = () => {
+      document.getElementById('temp-recipe-list').innerHTML = window._tempRecipe.map((r, i) => `
+        <div class="flex gap-2 items-center">
+          <select onchange="window._tempRecipe[${i}].supplyId=this.value" class="flex-1 px-2.5 py-2 rounded-xl border text-xs bg-white">
+            ${state.supplies.map(s => `<option value="${s.id}" ${r.supplyId === s.id ? 'selected' : ''}>${s.name} (${s.unit})</option>`).join('')}
+          </select>
+          <input type="number" step="0.1" value="${r.qty}" onchange="window._tempRecipe[${i}].qty=Number(this.value)" class="w-20 px-2.5 py-2 rounded-xl border text-xs" />
+          <button onclick="window._tempRecipe.splice(${i},1); renderTempRecipe()" class="text-rose-500 px-2"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      `).join('');
+    };
+    window.saveRecipe = async (pId, vId) => {
+      const p = state.products.find(x => x.id === pId);
+      const vars = p.variations.map(v => v.id === vId ? { ...v, costExtra: Number(document.getElementById('rec-extra').value || 0), recipe: window._tempRecipe } : v);
+      await updateDoc(docRef('products', pId), { variations: vars });
+      closeModal(); showToast('Ficha de custo atualizada!');
+    };
+
+    /* =========================================================================
+       4. ESTOQUE MULTI-PONTO
+    ========================================================================= */
+    function renderStock(container) {
+      const filteredLevels = state.stockLevels.filter(s => {
+        if (s.itemType !== 'product') return false;
+        if (state.stockFilterPos !== 'all' && s.posId !== state.stockFilterPos) return false;
+        const p = state.products.find(x => x.id === s.itemId);
+        if (!p) return false;
+        if (state.stockSearch && !p.name.toLowerCase().includes(state.stockSearch.toLowerCase())) return false;
+        return true;
+      });
+
+      const movs = [...state.stockMovements].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 20);
+
+      container.innerHTML = `
+        <!-- Pontos de Venda -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex gap-2 overflow-x-auto no-scrollbar">
+            <button onclick="state.stockFilterPos='all'; renderCurrentView()" class="px-4 py-2 rounded-full text-xs font-bold ${state.stockFilterPos === 'all' ? 'bg-uva text-white' : 'bg-white border border-orange-100 text-slate-600'}">Todos os Pontos</button>
+            ${state.pointsOfSale.map(p => `
+              <button onclick="state.stockFilterPos='${p.id}'; renderCurrentView()" class="px-4 py-2 rounded-full text-xs font-bold shrink-0 ${state.stockFilterPos === p.id ? 'bg-uva text-white' : 'bg-white border border-orange-100 text-slate-600'}">📍 ${p.name}</button>
+            `).join('')}
+          </div>
+          <div class="flex gap-2">
+            ${isOwner() ? `<button onclick="openPosModal()" class="px-3.5 py-2 rounded-xl bg-white border border-orange-200 text-xs font-bold text-slate-700">+ Ponto</button>` : ''}
+            <button onclick="openStockMoveModal()" class="px-4 py-2 rounded-xl bg-rosa text-white text-xs font-bold shadow-xs"><i class="fa-solid fa-arrows-rotate mr-1"></i> Movimentar Estoque</button>
+          </div>
+        </div>
+
+        <!-- Lista de Estoque -->
+        <div class="bg-white rounded-3xl border border-orange-100 shadow-xs overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-creme text-xs text-slate-500 uppercase">
+              <tr><th class="p-3.5">Produto / Variação</th><th class="p-3.5">Ponto de Venda</th><th class="p-3.5">Qtd Atual</th><th class="p-3.5">Status</th></tr>
+            </thead>
+            <tbody class="divide-y divide-orange-50">
+              ${filteredLevels.length === 0 ? `<tr><td colspan="4" class="p-6 text-center text-slate-400">Nenhum registro de estoque neste filtro.</td></tr>` : filteredLevels.map(s => {
+                const p = state.products.find(x => x.id === s.itemId);
+                const v = p?.variations?.find(x => x.id === s.variationId);
+                const pos = state.pointsOfSale.find(x => x.id === s.posId);
+                const low = Number(s.quantity) <= Number(v?.minStock || 5);
+                return `
+                  <tr>
+                    <td class="p-3.5"><p class="font-bold text-slate-800">${p?.name || '-'}</p><p class="text-xs text-slate-400">${v ? v.flavor + ' • ' + v.size : ''}</p></td>
+                    <td class="p-3.5 text-xs font-semibold text-slate-600">${pos?.name || '-'}</td>
+                    <td class="p-3.5 font-display text-lg font-bold ${low ? 'text-rose-600' : 'text-slate-800'}">${s.quantity}</td>
+                    <td class="p-3.5">${low ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Estoque Baixo</span>` : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-menta-light text-menta-dark">OK</span>`}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Histórico de Movimentações -->
+        <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs">
+          <h3 class="font-display text-base font-bold text-slate-800 mb-3">Histórico Recente de Movimentações</h3>
+          <div class="space-y-2 max-h-72 overflow-y-auto">
+            ${movs.length === 0 ? `<p class="text-xs text-slate-400">Nenhuma movimentação registrada.</p>` : movs.map(m => {
+              const badge = m.type === 'entrada' ? 'bg-menta-light text-menta-dark' : m.type === 'transferencia' ? 'bg-uva-light text-uva' : 'bg-rose-100 text-rose-700';
+              return `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-creme/60 text-xs">
+                  <div>
+                    <span class="px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${badge} mr-1">${m.type}</span>
+                    <strong class="text-slate-800">${m.itemName}</strong> <span class="text-slate-500">(${m.variationName || '-'})</span>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${fmtDateTime(m.date)} • ${m.reason || ''} • por ${m.user || '-'}</p>
+                  </div>
+                  <span class="font-display text-base font-bold text-slate-700">${m.type === 'saida' ? '-' : '+'}${m.quantity}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openPosModal = () => {
+      openModal('Novo Ponto de Venda', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Nome do Ponto</label><input id="pos-name" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" placeholder="Ex: Quiosque Shopping" /></div>
+          <div><label class="text-xs font-bold text-slate-600">Endereço / Referência</label><input id="pos-addr" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+        </div>
+      `, `<button onclick="savePos()" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Salvar Ponto</button>`);
+    };
+    window.savePos = async () => {
+      const name = document.getElementById('pos-name').value.trim();
+      if (!name) return;
+      await addDoc(colRef('pointsOfSale'), { name, address: document.getElementById('pos-addr').value.trim(), type: 'other', active: true });
+      closeModal(); showToast('Ponto de venda criado!');
+    };
+
+    window.openStockMoveModal = () => {
+      const prodOptions = state.products.flatMap(p => (p.variations || []).map(v => `<option value="${p.id}|${v.id}">${p.name} — ${v.flavor} (${v.size})</option>`)).join('');
+      const posOptions = state.pointsOfSale.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      openModal('Movimentar Estoque', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Tipo de Movimentação</label>
+            <select id="mov-type" onchange="document.getElementById('mov-to-group').classList.toggle('hidden', this.value !== 'transferencia')" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">
+              <option value="entrada">Entrada de Estoque</option>
+              <option value="saida">Saída / Perda</option>
+              <option value="transferencia">Transferência entre Pontos</option>
+            </select>
+          </div>
+          <div><label class="text-xs font-bold text-slate-600">Produto / Variação</label>
+            <select id="mov-item" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">${prodOptions}</select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs font-bold text-slate-600">Ponto Origem / Alvo</label><select id="mov-from" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">${posOptions}</select></div>
+            <div><label class="text-xs font-bold text-slate-600">Quantidade</label><input id="mov-qty" type="number" min="1" value="10" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+          </div>
+          <div id="mov-to-group" class="hidden">
+            <label class="text-xs font-bold text-slate-600">Ponto de Destino</label>
+            <select id="mov-to" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">${posOptions}</select>
+          </div>
+          <div><label class="text-xs font-bold text-slate-600">Motivo</label><input id="mov-reason" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" placeholder="Ex: Produção do dia / Reposição" /></div>
+        </div>
+      `, `<button onclick="executeStockMove()" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Confirmar</button>`);
+    };
+
+    async function adjustStockLevel(posId, productId, variationId, delta) {
+      const existing = state.stockLevels.find(s => s.posId === posId && s.itemType === 'product' && s.itemId === productId && s.variationId === variationId);
+      if (existing) {
+        await updateDoc(docRef('stockLevels', existing.id), { quantity: Math.max(0, Number(existing.quantity) + delta) });
+      } else if (delta > 0) {
+        await addDoc(colRef('stockLevels'), { posId, itemType: 'product', itemId: productId, variationId, quantity: delta });
+      }
+    }
+
+    window.executeStockMove = async () => {
+      const type = document.getElementById('mov-type').value;
+      const [pId, vId] = document.getElementById('mov-item').value.split('|');
+      const fromPosId = document.getElementById('mov-from').value;
+      const toPosId = document.getElementById('mov-to').value;
+      const qty = Number(document.getElementById('mov-qty').value || 0);
+      const reason = document.getElementById('mov-reason').value.trim();
+      if (!qty || !pId) return;
+
+      const p = state.products.find(x => x.id === pId);
+      const v = p?.variations?.find(x => x.id === vId);
+
+      if (type === 'entrada') await adjustStockLevel(fromPosId, pId, vId, qty);
+      else if (type === 'saida') await adjustStockLevel(fromPosId, pId, vId, -qty);
+      else if (type === 'transferencia') {
+        await adjustStockLevel(fromPosId, pId, vId, -qty);
+        await adjustStockLevel(toPosId, pId, vId, qty);
+      }
+
+      await addDoc(colRef('stockMovements'), {
+        date: new Date().toISOString(), itemType: 'product', itemId: pId, itemName: p?.name || '', variationName: v?.size || '',
+        type, quantity: qty, fromPosId, toPosId: type === 'transferencia' ? toPosId : null, reason, user: state.profile.name
+      });
+      closeModal(); showToast('Estoque atualizado!');
+    };
+
+    /* =========================================================================
+       5. FINANCEIRO E CAIXA
+    ========================================================================= */
+    function renderFinance(container) {
+      const balance = getCashBalance();
+      const openSessions = state.cashSessions.filter(c => c.status === 'open');
+      const txs = [...state.transactions]
+        .filter(t => (state.finFilterPos === 'all' || t.posId === state.finFilterPos) && (state.finFilterType === 'all' || t.type === state.finFilterType))
+        .filter(t => isOwner() || t.type !== 'expense') // Funcionário não vê despesas administrativas
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      container.innerHTML = `
+        <!-- Saldo Consolidado e Ações -->
+        <div class="bg-gradient-to-r from-uva to-rosa text-white p-6 rounded-3xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase font-semibold text-white/80">Saldo Geral Consolidado</p>
+            <h2 class="font-display text-3xl sm:text-4xl font-bold mt-1">${fmtBRL(balance)}</h2>
+            <p class="text-xs text-white/80 mt-1">${openSessions.length} caixa(s) aberto(s) agora</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openCashModal()" class="px-4 py-2.5 rounded-xl bg-white text-uva font-bold text-xs shadow-xs">Abrir Caixa</button>
+            <button onclick="openFinEntryModal('supply_in')" class="px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs">+ Suprimento</button>
+            <button onclick="openFinEntryModal('withdrawal')" class="px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-xs">- Sangria</button>
+            ${isOwner() ? `<button onclick="openFinEntryModal('expense')" class="px-4 py-2.5 rounded-xl bg-caramelo text-slate-900 font-bold text-xs">+ Despesa</button>` : ''}
+          </div>
+        </div>
+
+        <!-- Caixas Abertos -->
+        ${openSessions.length ? `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${openSessions.map(c => {
+              const pos = state.pointsOfSale.find(p => p.id === c.posId);
+              const sTxs = state.transactions.filter(t => t.cashSessionId === c.id);
+              const salesTotal = sTxs.filter(t => t.type === 'sale').reduce((a, b) => a + Number(b.amount || 0), 0);
+              const expected = Number(c.openingBalance || 0) + salesTotal
+                + sTxs.filter(t => t.type === 'supply_in').reduce((a, b) => a + Number(b.amount || 0), 0)
+                - sTxs.filter(t => t.type === 'withdrawal' || t.type === 'expense').reduce((a, b) => a + Number(b.amount || 0), 0);
+              return `
+                <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs flex items-center justify-between">
+                  <div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-menta-light text-menta-dark uppercase">Caixa Aberto</span>
+                    <h4 class="font-bold text-slate-800 mt-1">📍 ${pos?.name || 'Ponto'}</h4>
+                    <p class="text-xs text-slate-500">Inicial: ${fmtBRL(c.openingBalance)} • Vendas: ${fmtBRL(salesTotal)}</p>
+                    <p class="font-display text-lg font-bold text-uva mt-1">Saldo Caixa: ${fmtBRL(expected)}</p>
+                  </div>
+                  <button onclick="closeCashModal('${c.id}', ${expected})" class="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs hover:bg-rose-100">Fechar Caixa</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+
+        <!-- Extrato -->
+        <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="font-display text-base font-bold text-slate-800">Extrato Financeiro</h3>
+            <div class="flex gap-2">
+              <select onchange="state.finFilterType=this.value; renderCurrentView()" class="px-3 py-1.5 rounded-xl border text-xs bg-creme">
+                <option value="all">Todos Tipos</option>
+                <option value="sale" ${state.finFilterType === 'sale' ? 'selected' : ''}>Vendas</option>
+                <option value="supply_in" ${state.finFilterType === 'supply_in' ? 'selected' : ''}>Suprimentos</option>
+                <option value="withdrawal" ${state.finFilterType === 'withdrawal' ? 'selected' : ''}>Sangrias</option>
+                ${isOwner() ? `<option value="expense" ${state.finFilterType === 'expense' ? 'selected' : ''}>Despesas</option>` : ''}
+              </select>
+            </div>
+          </div>
+          <div class="space-y-2 max-h-96 overflow-y-auto">
+            ${txs.map(t => {
+              const isIn = t.type === 'sale' || t.type === 'supply_in';
+              const pos = state.pointsOfSale.find(p => p.id === t.posId);
+              return `
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-creme/60 text-xs">
+                  <div>
+                    <p class="font-bold text-slate-800">${t.description || t.type}</p>
+                    <p class="text-[11px] text-slate-400">${fmtDateTime(t.date)} • ${pos?.name || '-'} • ${t.paymentMethod || '-'}</p>
+                  </div>
+                  <span class="font-display text-base font-bold ${isIn ? 'text-menta-dark' : 'text-rose-600'}">${isIn ? '+' : '-'}${fmtBRL(t.amount)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openCashModal = () => {
+      openModal('Abrir Caixa', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Ponto de Venda</label>
+            <select id="cash-pos" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">
+              ${state.pointsOfSale.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="text-xs font-bold text-slate-600">Valor Inicial (Fundo de Troco R$)</label>
+            <input id="cash-open-val" type="number" step="1" value="100" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" />
+          </div>
+        </div>
+      `, `<button onclick="saveOpenCash()" class="px-5 py-2.5 rounded-xl bg-menta text-white font-bold text-sm">Abrir Caixa</button>`);
+    };
+    window.saveOpenCash = async () => {
+      await addDoc(colRef('cashSessions'), {
+        posId: document.getElementById('cash-pos').value,
+        status: 'open',
+        openedAt: new Date().toISOString(),
+        openingBalance: Number(document.getElementById('cash-open-val').value || 0),
+        openedBy: state.profile.name
+      });
+      closeModal(); showToast('Caixa aberto com sucesso!');
+    };
+
+    window.closeCashModal = (id, expected) => {
+      openModal('Fechar Caixa', `
+        <div class="space-y-3">
+          <p class="text-sm text-slate-600">Saldo esperado no sistema: <strong class="text-uva">${fmtBRL(expected)}</strong></p>
+          <div><label class="text-xs font-bold text-slate-600">Valor Contado Fisicamente (R$)</label>
+            <input id="cash-counted" type="number" step="0.50" value="${expected.toFixed(2)}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" />
+          </div>
+        </div>
+      `, `<button onclick="confirmCloseCash('${id}', ${expected})" class="px-5 py-2.5 rounded-xl bg-rose-500 text-white font-bold text-sm">Confirmar Fechamento</button>`);
+    };
+    window.confirmCloseCash = async (id, expected) => {
+      const counted = Number(document.getElementById('cash-counted').value || 0);
+      await updateDoc(docRef('cashSessions', id), {
+        status: 'closed',
+        closedAt: new Date().toISOString(),
+        countedBalance: counted,
+        difference: counted - expected
+      });
+      closeModal(); showToast(`Caixa fechado! Diferença: ${fmtBRL(counted - expected)}`);
+    };
+
+    window.openFinEntryModal = (type) => {
+      const labels = { supply_in: 'Suprimento de Caixa', withdrawal: 'Sangria de Caixa', expense: 'Lançar Despesa' };
+      openModal(labels[type], `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Ponto de Venda</label>
+            <select id="fin-pos" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">
+              ${state.pointsOfSale.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="text-xs font-bold text-slate-600">Descrição</label><input id="fin-desc" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" placeholder="Ex: Compra de gás / Troco" /></div>
+          <div><label class="text-xs font-bold text-slate-600">Valor (R$)</label><input id="fin-amt" type="number" step="0.50" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+        </div>
+      `, `<button onclick="saveFinEntry('${type}')" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Salvar</button>`);
+    };
+    window.saveFinEntry = async (type) => {
+      const posId = document.getElementById('fin-pos').value;
+      const openSession = state.cashSessions.find(c => c.posId === posId && c.status === 'open');
+      await addDoc(colRef('transactions'), {
+        date: new Date().toISOString(), type, posId, cashSessionId: openSession ? openSession.id : null,
+        paymentMethod: 'Dinheiro', amount: Number(document.getElementById('fin-amt').value || 0),
+        description: document.getElementById('fin-desc').value.trim() || type, user: state.profile.name
+      });
+      closeModal(); showToast('Lançamento registrado!');
+    };
+
+    /* =========================================================================
+       6. MÓDULO DE EVENTOS
+    ========================================================================= */
+    function renderEvents(container) {
+      const selected = state.events.find(e => e.id === state.selectedEventId) || state.events[0];
+
+      let detailHTML = '<p class="text-sm text-slate-400 text-center py-10">Cadastre ou selecione um evento para gerenciar estoque levado, vendas e lucro.</p>';
+      if (selected) {
+        const evSales = state.transactions.filter(t => t.type === 'sale' && t.eventId === selected.id);
+        const evRev = evSales.reduce((a, b) => a + Number(b.amount || 0), 0);
+        const evCMV = evSales.reduce((a, b) => a + Number(b.costTotal || 0), 0);
+        const evProfit = evRev - evCMV - Number(selected.fixedCosts || 0);
+        const evMargin = evRev > 0 ? (evProfit / evRev) * 100 : 0;
+
+        // Calcula vendido por produto/variação
+        const soldMap = {};
+        evSales.forEach(s => (s.items || []).forEach(it => {
+          const k = `${it.productId}|${it.variationId}`;
+          soldMap[k] = (soldMap[k] || 0) + Number(it.qty || 0);
+        }));
+
+        detailHTML = `
+          <div class="bg-white p-5 rounded-3xl border border-orange-100 shadow-xs space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-caramelo-light text-amber-800">${selected.status}</span>
+                <h3 class="font-display text-xl font-bold text-slate-800 mt-1">🎉 ${selected.name}</h3>
+                <p class="text-xs text-slate-500">${fmtDate(selected.date)} • ${selected.location}</p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="openPdvForEvent('${selected.id}')" class="px-4 py-2 rounded-xl bg-rosa text-white font-bold text-xs shadow-xs"><i class="fa-solid fa-cash-register mr-1"></i> Vender neste Evento</button>
+                <button onclick="openAddEventStockModal('${selected.id}')" class="px-3.5 py-2 rounded-xl bg-uva-light text-uva font-bold text-xs">+ Estoque Levado</button>
+              </div>
+            </div>
+
+            <!-- Fechamento Financeiro do Evento -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="p-3 rounded-2xl bg-creme"><span class="text-[11px] text-slate-500">Faturamento</span><p class="font-display text-lg font-bold text-slate-800">${fmtBRL(evRev)}</p></div>
+              ${isOwner() ? `
+                <div class="p-3 rounded-2xl bg-creme"><span class="text-[11px] text-slate-500">CMV + Custos Fixos</span><p class="font-display text-lg font-bold text-rose-600">${fmtBRL(evCMV + Number(selected.fixedCosts || 0))}</p></div>
+                <div class="p-3 rounded-2xl bg-menta-light"><span class="text-[11px] text-menta-dark">Lucro Líquido</span><p class="font-display text-lg font-bold text-menta-dark">${fmtBRL(evProfit)}</p></div>
+                <div class="p-3 rounded-2xl bg-uva-light"><span class="text-[11px] text-uva">Margem Final</span><p class="font-display text-lg font-bold text-uva">${evMargin.toFixed(1)}%</p></div>
+              ` : `<div class="p-3 rounded-2xl bg-creme"><span class="text-[11px] text-slate-500">Vendas Realizadas</span><p class="font-display text-lg font-bold text-slate-800">${evSales.length}</p></div>`}
+            </div>
+
+            <!-- Estoque Levado vs Sobras -->
+            <div>
+              <h4 class="font-bold text-sm text-slate-700 mb-2">Estoque Levado & Controle de Sobras</h4>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-creme text-slate-500 uppercase">
+                    <tr><th class="p-2.5">Item</th><th class="p-2.5">Levado</th><th class="p-2.5">Vendido</th><th class="p-2.5">Sobra Esp.</th><th class="p-2.5 text-right">Ação</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-orange-50">
+                    ${(selected.stockTaken || []).map((st, idx) => {
+                      const sold = soldMap[`${st.productId}|${st.variationId}`] || 0;
+                      const expectedLeft = Math.max(0, Number(st.qty) - sold - Number(st.returnedQty || 0));
+                      return `
+                        <tr>
+                          <td class="p-2.5 font-semibold text-slate-800">${st.name}</td>
+                          <td class="p-2.5">${st.qty}</td>
+                          <td class="p-2.5 font-bold text-menta-dark">${sold}</td>
+                          <td class="p-2.5 font-bold text-uva">${expectedLeft}</td>
+                          <td class="p-2.5 text-right">
+                            ${expectedLeft > 0 ? `<button onclick="returnEventLeftover('${selected.id}', ${idx}, ${expectedLeft})" class="px-2.5 py-1 rounded-lg bg-caramelo-light text-amber-800 font-bold">Devolver (${expectedLeft})</button>` : `<span class="text-slate-400">Zerado</span>`}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="flex justify-between items-center">
+          <div class="flex gap-2 overflow-x-auto no-scrollbar">
+            ${state.events.map(e => `
+              <button onclick="state.selectedEventId='${e.id}'; renderCurrentView()" class="px-4 py-2 rounded-full text-xs font-bold shrink-0 ${(selected && selected.id === e.id) ? 'bg-rosa text-white' : 'bg-white border border-orange-100 text-slate-600'}">🎉 ${e.name}</button>
+            `).join('')}
+          </div>
+          ${isOwner() ? `<button onclick="openNewEventModal()" class="px-4 py-2 rounded-xl bg-uva text-white font-bold text-xs shrink-0">+ Novo Evento</button>` : ''}
+        </div>
+        ${detailHTML}
+      `;
+    }
+
+    window.openPdvForEvent = (evId) => {
+      state.pdv.eventId = evId;
+      navigateTo('pdv');
+      showToast('PDV vinculado ao evento!', 'info');
+    };
+
+    window.openNewEventModal = () => {
+      openModal('Cadastrar Evento', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Nome do Evento</label><input id="ev-name" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" placeholder="Ex: Festa Junina da Praça" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs font-bold text-slate-600">Data</label><input id="ev-date" type="date" value="${new Date().toISOString().slice(0, 10)}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+            <div><label class="text-xs font-bold text-slate-600">Custos Fixos (R$)</label><input id="ev-cost" type="number" value="150" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+          </div>
+          <div><label class="text-xs font-bold text-slate-600">Local</label><input id="ev-loc" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+        </div>
+      `, `<button onclick="saveNewEvent()" class="px-5 py-2.5 rounded-xl bg-uva text-white font-bold text-sm">Criar Evento</button>`);
+    };
+    window.saveNewEvent = async () => {
+      const name = document.getElementById('ev-name').value.trim();
+      if (!name) return;
+      const docCreated = await addDoc(colRef('events'), {
+        name, date: document.getElementById('ev-date').value, location: document.getElementById('ev-loc').value.trim(),
+        status: 'Em Andamento', fixedCosts: Number(document.getElementById('ev-cost').value || 0), stockTaken: []
+      });
+      state.selectedEventId = docCreated.id;
+      closeModal(); showToast('Evento cadastrado!');
+    };
+
+    window.openAddEventStockModal = (evId) => {
+      const opts = state.products.flatMap(p => (p.variations || []).map(v => `<option value="${p.id}|${v.id}">${p.name} (${v.size})</option>`)).join('');
+      openModal('Adicionar Estoque Levado', `
+        <div class="space-y-3">
+          <div><label class="text-xs font-bold text-slate-600">Produto</label><select id="ev-st-item" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm bg-white">${opts}</select></div>
+          <div><label class="text-xs font-bold text-slate-600">Quantidade Levada</label><input id="ev-st-qty" type="number" min="1" value="20" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border text-sm" /></div>
+        </div>
+      `, `<button onclick="saveEventStock('${evId}')" class="px-5 py-2.5 rounded-xl bg-rosa text-white font-bold text-sm">Adicionar</button>`);
+    };
+    window.saveEventStock = async (evId) => {
+      const ev = state.events.find(e => e.id === evId);
+      const [pId, vId] = document.getElementById('ev-st-item').value.split('|');
+      const qty = Number(document.getElementById('ev-st-qty').value || 0);
+      const p = state.products.find(x => x.id === pId);
+      const v = p?.variations?.find(x => x.id === vId);
+      const list = [...(ev.stockTaken || []), { productId: pId, variationId: vId, name: `${p.name} (${v.size})`, qty, unitCost: calcVariationCost(v), returnedQty: 0 }];
+      await updateDoc(docRef('events', evId), { stockTaken: list });
+      closeModal(); showToast('Estoque do evento atualizado!');
+    };
+
+    window.returnEventLeftover = async (evId, idx, qty) => {
+      const ev = state.events.find(e => e.id === evId);
+      const item = ev.stockTaken[idx];
+      const targetPos = state.pointsOfSale[0]?.id;
+      if (targetPos) await adjustStockLevel(targetPos, item.productId, item.variationId, qty);
+      ev.stockTaken[idx].returnedQty = Number(item.returnedQty || 0) + qty;
+      await updateDoc(docRef('events', evId), { stockTaken: ev.stockTaken });
+      showToast(`${qty} un. devolvidas ao estoque da ${state.pointsOfSale[0]?.name || 'Loja'}!`);
+    };
+
+    /* =========================================================================
+       7. RELATÓRIOS & EXPORTAÇÃO (CSV + PDF)
+    ========================================================================= */
+    function renderReports(container) {
+      const { startDate, endDate, posId } = state.reportFilters;
+      const sales = state.transactions.filter(t => {
+        if (t.type !== 'sale') return false;
+        const d = (t.date || '').slice(0, 10);
+        if (startDate && d < startDate) return false;
+        if (endDate && d > endDate) return false;
+        if (posId !== 'all' && t.posId !== posId) return false;
+        return true;
+      });
+      const expenses = state.transactions.filter(t => {
+        if (t.type !== 'expense') return false;
+        const d = (t.date || '').slice(0, 10);
+        return (!startDate || d >= startDate) && (!endDate || d <= endDate) && (posId === 'all' || t.posId === posId);
+      });
+
+      const rev = sales.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const cmv = sales.reduce((a, b) => a + Number(b.costTotal || 0), 0);
+      const exp = expenses.reduce((a, b) => a + Number(b.amount || 0), 0);
+      const profit = rev - cmv - exp;
+      const ticket = sales.length ? rev / sales.length : 0;
+
+      // Agrupamento por Produto
+      const byProd = {};
+      sales.forEach(s => (s.items || []).forEach(it => {
+        if (!byProd[it.name]) byProd[it.name] = { qty: 0, total: 0 };
+        byProd[it.name].qty += Number(it.qty || 0);
+        byProd[it.name].total += Number(it.price || 0) * Number(it.qty || 0);
+      }));
+      window._lastReportRows = Object.entries(byProd).map(([name, d]) => ({ name, qty: d.qty, total: d.total }));
+
+      container.innerHTML = `
+        <!-- Filtros -->
+        <div class="bg-white p-4 rounded-3xl border border-orange-100 shadow-xs flex flex-wrap items-end gap-3">
+          <div><label class="block text-[11px] font-bold text-slate-500">Data Início</label><input type="date" value="${startDate}" onchange="state.reportFilters.startDate=this.value; renderCurrentView()" class="mt-1 px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-500">Data Fim</label><input type="date" value="${endDate}" onchange="state.reportFilters.endDate=this.value; renderCurrentView()" class="mt-1 px-3 py-2 rounded-xl border text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-500">Ponto de Venda</label>
+            <select onchange="state.reportFilters.posId=this.value; renderCurrentView()" class="mt-1 px-3 py-2 rounded-xl border text-xs bg-white">
+              <option value="all">Todos</option>
+              ${state.pointsOfSale.map(p => `<option value="${p.id}" ${posId === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-2 ml-auto">
+            <button onclick="exportReportCSV()" class="px-4 py-2.5 rounded-xl bg-menta text-white font-bold text-xs"><i class="fa-solid fa-file-csv mr-1"></i> Exportar CSV</button>
+            <button onclick="exportReportPDF()" class="px-4 py-2.5 rounded-xl bg-rosa text-white font-bold text-xs"><i class="fa-solid fa-file-pdf mr-1"></i> Exportar PDF</button>
+          </div>
+        </div>
+
+        <!-- Resumo -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="bg-white p-4 rounded-3xl border border-orange-100"><span class="text-xs text-slate-500">Total Vendas</span><p class="font-display text-xl font-bold text-slate-800">${fmtBRL(rev)}</p></div>
+          <div class="bg-white p-4 rounded-3xl border border-orange-100"><span class="text-xs text-slate-500">Despesas + CMV</span><p class="font-display text-xl font-bold text-rose-600">${fmtBRL(cmv + exp)}</p></div>
+          <div class="bg-white p-4 rounded-3xl border border-orange-100"><span class="text-xs text-slate-500">Lucro Líquido</span><p class="font-display text-xl font-bold text-menta-dark">${fmtBRL(profit)}</p></div>
+          <div class="bg-white p-4 rounded-3xl border border-orange-100"><span class="text-xs text-slate-500">Ticket Médio</span><p class="font-display text-xl font-bold text-uva">${fmtBRL(ticket)}</p></div>
+          <div class="bg-white p-4 rounded-3xl border border-orange-100"><span class="text-xs text-slate-500">Qtd. Vendas</span><p class="font-display text-xl font-bold text-slate-800">${sales.length}</p></div>
+        </div>
+
+        <!-- Tabela por Produto -->
+        <div class="bg-white rounded-3xl border border-orange-100 shadow-xs overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-creme text-xs text-slate-500 uppercase">
+              <tr><th class="p-3.5">Produto</th><th class="p-3.5">Qtd Vendida</th><th class="p-3.5 text-right">Faturamento</th></tr>
+            </thead>
+            <tbody class="divide-y divide-orange-50">
+              ${window._lastReportRows.length === 0 ? `<tr><td colspan="3" class="p-6 text-center text-slate-400">Sem vendas no período selecionado.</td></tr>` : window._lastReportRows.map(r => `
+                <tr><td class="p-3.5 font-semibold text-slate-800">${r.name}</td><td class="p-3.5">${r.qty}</td><td class="p-3.5 text-right font-bold text-menta-dark">${fmtBRL(r.total)}</td></tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.exportReportCSV = () => {
+      const rows = [['Produto', 'Quantidade Vendida', 'Faturamento (R$)'], ...(window._lastReportRows || []).map(r => [r.name, r.qty, r.total.toFixed(2)])];
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${v}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `relatorio-pipoca-nuvem-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast('CSV exportado com sucesso!');
+    };
+
+    window.exportReportPDF = () => {
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF();
+      docPdf.setFontSize(16);
+      docPdf.text('Pipoca & Nuvem — Relatorio de Vendas', 14, 18);
+      docPdf.setFontSize(10);
+      docPdf.text(`Periodo: ${state.reportFilters.startDate} ate ${state.reportFilters.endDate}`, 14, 25);
+      docPdf.autoTable({
+        startY: 32,
+        head: [['Produto', 'Qtd Vendida', 'Faturamento']],
+        body: (window._lastReportRows || []).map(r => [r.name, r.qty, fmtBRL(r.total)])
+      });
+      docPdf.save(`relatorio-pipoca-nuvem-${new Date().toISOString().slice(0, 10)}.pdf`);
+      showToast('PDF exportado com sucesso!');
+    };
+
+    /* =========================================================================
+       EXPÕE ESTADO PARA EVENTOS INLINE E INICIALIZA
+    ========================================================================= */
+    window.state = state;
+    window.renderCurrentView = renderCurrentView;
+
+    onAuthStateChanged(auth, (user) => {
+      // Mantém a tela de login pronta até o usuário escolher entrar ou usar acesso demo
+      if (user && !document.getElementById('app-shell').classList.contains('hidden')) {
+        state.authUser = user;
+      }
+    });
+  </script>
+</body>
+</html>
