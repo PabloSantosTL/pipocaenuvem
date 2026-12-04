@@ -4,6 +4,11 @@ Aplicação web desenvolvida para gerenciar o dia a dia de uma doceria com opera
 
 🔗 **Acesse o sistema online:** [https://pablosantostl.github.io/pipocaenuvem/](https://pablosantostl.github.io/pipocaenuvem/)
 
+CLIQUE EM ENTRAR COMO DONO PARA ACESSAR O PAINEL. 
+
+<img width="185" height="78" alt="image" src="https://github.com/user-attachments/assets/bf95eef3-35fa-4dbd-b063-f0777d04a517" />
+
+
 ---
 Painel de Login
 ![Painel de Login](login.png)
