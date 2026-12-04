@@ -19,8 +19,8 @@ CLIQUE EM ENTRAR COMO DONO PARA ACESSAR O PAINEL.
 Painel de Login
 ![Painel de Login](login.png)
 
-Painel Geral (Dashboard
-![Painel Geral (Dashboard](dashboard.png)
+Painel Geral (Dashboard)
+![Painel Geral (Dashboard)](dashboard.png)
 
 Firebase, Banco de dados
 ![Firebase, Banco de dados](firebase.png)
