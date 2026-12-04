@@ -2,6 +2,12 @@
 
 Aplicação web desenvolvida para gerenciar o dia a dia de uma doceria com operação móvel e fixa, tendo a pipoca gourmet recheada como produto principal, além de algodão doce, bebidas, kits e itens sazonais.
 
+Membros: 
+- Eduardo Sá
+- Isaías da Silva
+- Pablo Felipe
+- Vitor Amâncio
+
 🔗 **Acesse o sistema online:** [https://pablosantostl.github.io/pipocaenuvem/](https://pablosantostl.github.io/pipocaenuvem/)
 
 CLIQUE EM ENTRAR COMO DONO PARA ACESSAR O PAINEL. 
